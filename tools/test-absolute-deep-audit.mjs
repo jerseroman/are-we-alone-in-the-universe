@@ -277,6 +277,13 @@ class FakeElement {
     }
   }
 
+  // Match the native range flags used to preserve incomplete JSON drafts.
+  get validity() {
+    const number = this.type === 'number' && this.value !== '' ? Number(this.value) : NaN;
+    const limit = key => this.attributes[key] === '' ? NaN : Number(this.attributes[key]);
+    return { rangeUnderflow: number < limit('min'), rangeOverflow: number > limit('max') };
+  }
+
   get className() {
     return this._className;
   }
@@ -324,6 +331,18 @@ class FakeElement {
     if (name === 'aria-pressed') this.ariaPressed = normalized;
   }
 
+  hasAttribute(name) {
+    return Object.hasOwn(this.attributes, name);
+  }
+
+  get parentElement() {
+    return this.parentNode;
+  }
+
+  matches(selector) {
+    return matchesSelector(this, selector);
+  }
+
   getAttribute(name) {
     if (name === 'class') return this.className || null;
     if (name === 'id') return this.id || null;
@@ -343,6 +362,15 @@ class FakeElement {
     if (name === 'target') this.target = '';
     if (name === 'download') this.download = '';
     if (name === 'aria-pressed') this.ariaPressed = undefined;
+  }
+
+  append(...children) {
+    for (const child of children) this.appendChild(child);
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    this.append(...children);
   }
 
   appendChild(child) {
@@ -482,50 +510,46 @@ class FakeElement {
   }
 }
 
+// Cache selector syntax only. Query each new DOM and every mutable value afresh.
+const selectorTests = new Map();
+const compiledScripts = new Map();
 function matchesSelector(el, selector) {
   if (!el || !selector) return false;
-  const selectors = String(selector).split(',').map(s => s.trim()).filter(Boolean);
-  return selectors.some(sel => matchesSingleSelector(el, sel));
+  let tests = selectorTests.get(selector);
+  if (!tests) {
+    tests = String(selector).split(',').map(s => s.trim()).filter(Boolean)
+      .map(s => compileSelector(s.includes(' ') ? s.split(/\s+/).at(-1) : s));
+    selectorTests.set(selector, tests);
+  }
+  for (const test of tests) if (test(el)) return true;
+  return false;
 }
 
-function matchesSingleSelector(el, selector) {
-  if (selector.includes(' ')) {
-    const parts = selector.split(/\s+/);
-    return matchesSingleSelector(el, parts[parts.length - 1]);
+function compileSelector(selector) {
+  if (selector === '*') return () => true;
+  const control = /^(input|textarea|select)\[id\]$/.exec(selector);
+  if (control) {
+    const tag = control[1].toUpperCase();
+    return el => el.tagName === tag && !!el.id;
   }
-
-  if (selector === '*') return true;
-  if (selector === 'input[id]') return el.tagName === 'INPUT' && !!el.id;
-  if (selector === 'select[id]') return el.tagName === 'SELECT' && !!el.id;
-  if (selector === 'textarea[id]') return el.tagName === 'TEXTAREA' && !!el.id;
-  if (selector === 'input') return el.tagName === 'INPUT';
-  if (selector === 'select') return el.tagName === 'SELECT';
-  if (selector === 'textarea') return el.tagName === 'TEXTAREA';
-  if (selector === 'button') return el.tagName === 'BUTTON';
-  if (selector === 'a') return el.tagName === 'A';
-
-  const dataMatch = selector.match(/^\[data-([A-Za-z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/);
-  if (dataMatch) {
-    const key = dataMatch[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    if (!Object.prototype.hasOwnProperty.call(el.dataset, key)) return false;
-    return dataMatch[2] === undefined || String(el.dataset[key]) === dataMatch[2];
+  const data = /^(?:\.([A-Za-z0-9_-]+))?\[data-([A-Za-z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/.exec(selector);
+  if (data) {
+    const [, cls, name, value] = data;
+    const key = name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    return el => (!cls || el.classList.contains(cls)) &&
+      Object.prototype.hasOwnProperty.call(el.dataset, key) &&
+      (value === undefined || String(el.dataset[key]) === value);
   }
-
-  const classDataMatch = selector.match(/^\.([A-Za-z0-9_-]+)\[data-([A-Za-z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/);
-  if (classDataMatch) {
-    const cls = classDataMatch[1];
-    const key = classDataMatch[2].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    if (!el.classList.contains(cls)) return false;
-    if (!Object.prototype.hasOwnProperty.call(el.dataset, key)) return false;
-    return classDataMatch[3] === undefined || String(el.dataset[key]) === classDataMatch[3];
+  if (selector.startsWith('#')) {
+    const id = selector.slice(1);
+    return el => el.id === id;
   }
-
-  if (selector.startsWith('#')) return el.id === selector.slice(1);
   if (selector.startsWith('.')) {
     const classes = selector.split('.').filter(Boolean);
-    return classes.every(cls => el.classList.contains(cls));
+    return el => classes.every(cls => el.classList.contains(cls));
   }
-  return el.tagName.toLowerCase() === selector.toLowerCase();
+  const tag = selector.toLowerCase();
+  return el => el.tagName.toLowerCase() === tag;
 }
 
 class FakeDocument {
@@ -743,6 +767,7 @@ function createHarness() {
     innerWidth: 1280,
     innerHeight: 720
   };
+  sandbox.MutationObserver = class { observe() {} disconnect() {} };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
@@ -757,7 +782,10 @@ function createHarness() {
       const cleanRef = ref.split('?')[0];
       const full = path.join(root, cleanRef);
       const code = fs.readFileSync(full, 'utf8');
-      vm.runInContext(code, context, { filename: cleanRef });
+      if (compiledScripts.get(full)?.code !== code) {
+        compiledScripts.set(full, { code, script: new vm.Script(code, { filename: cleanRef }) });
+      }
+      compiledScripts.get(full).script.runInContext(context);
     }
     bindInlineHandlers(document, context);
     for (const handler of loadHandlers) handler.call(context);
@@ -884,7 +912,6 @@ function buildHarnessHelpers(document, context, errors, warnings, unhandled) {
       setBayesian(mode) { return typeof setBayesian === 'function' ? setBayesian(mode) : null; },
       setFermiMode(mode) { return typeof setFermiMode === 'function' ? setFermiMode(mode) : null; },
       calculateDistanceToNearestPlanet() { return typeof calculateDistanceToNearestPlanet === 'function' ? calculateDistanceToNearestPlanet() : null; },
-      applyGalaxyPresetSelection(key) { return typeof applyGalaxyPresetSelection === 'function' ? applyGalaxyPresetSelection(key) : null; },
       getMonteCarloOptions(options = {}) { return typeof getMonteCarloOptions === 'function' ? getMonteCarloOptions(options) : null; },
       getMonteCarloBoundsDescriptor(options) { return typeof getMonteCarloBoundsDescriptor === 'function' ? getMonteCarloBoundsDescriptor(options) : null; },
       getMonteCarloBoundsBlockingErrors(descriptor) { return typeof getMonteCarloBoundsBlockingErrors === 'function' ? getMonteCarloBoundsBlockingErrors(descriptor) : []; },
@@ -931,13 +958,11 @@ function buildHarnessHelpers(document, context, errors, warnings, unhandled) {
           mcQ975: typeof mcQ975 !== 'undefined' ? mcQ975 : null,
           activePreset: typeof activePreset !== 'undefined' ? activePreset : null,
           scenarioState: typeof scenarioState !== 'undefined' ? scenarioState : null,
-          bayesianMode: typeof bayesianMode !== 'undefined' ? bayesianMode : null,
           galaxyName: typeof galaxyName !== 'undefined' ? galaxyName : null,
           lastResultsLength: typeof lastResults !== 'undefined' && Array.isArray(lastResults) ? lastResults.length : null,
           monteCarloBoundsMode: typeof monteCarloBoundsMode !== 'undefined' ? monteCarloBoundsMode : null,
           astronomyOverrideMode: typeof astronomyOverrideMode !== 'undefined' ? astronomyOverrideMode : null,
           occurrenceMode: typeof getActiveOccurrenceMode === 'function' ? getActiveOccurrenceMode() : null,
-          monteCarloBoundsLabel: typeof monteCarloBoundsLabel !== 'undefined' ? monteCarloBoundsLabel : null,
           chartStale: {
             monteCarloChart: (document.getElementById('monteCarloChart') || { dataset: {} }).dataset.stale,
             exceedanceChart: (document.getElementById('exceedanceChart') || { dataset: {} }).dataset.stale
@@ -1138,10 +1163,10 @@ await section('Static Integrity', () => {
     'distribution',
     'simulation-engine',
     'bayes-pre',
-    'bayes-post',
-    'bayes-eta'
+    'bayes-post'
   ];
   for (const id of criticalIds) assert(ids.includes(id), `Critical id exists: ${id}`, { id });
+  assert(!ids.includes('bayes-eta'), 'Retired Bryson direct button is absent');
 
   const allText = productionFiles.map(rel => [rel, fs.readFileSync(path.join(root, rel), 'utf8')]);
   const debugMarker = 'debu' + 'gger';
@@ -1205,9 +1230,24 @@ await section('Static Integrity', () => {
     )
   ];
   const generatedOrOptionalIds = new Set([
+    // Generated by the radial distance renderer, not a static form control.
+    'radial-slab-comparison',
     'occurrence-mode-banner',
-    'active-occurrence-term-card'
+    'active-occurrence-term-card',
+    // In-page diagnostics deliberately verify that this retired control is absent.
+    'bayes-eta'
   ]);
+  // The result renderer, not index.html, owns these two elements. Require
+  // a unique markup declaration; the browser suite exercises the rendered DOM.
+  const renderer = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8')
+    .match(/function buildUniverseScaleHtml\b[\s\S]*?\n\}/)?.[0] ?? '';
+  const declarations = [...renderer.matchAll(/<(input|div)\b[^>]*\bid="([^"]+)"/g)];
+  for (const [id, tag] of [['universe-card-stars', 'input'], ['universe-scale-result', 'div']]) {
+    const matches = declarations.filter(m => m[2] === id);
+    const declared = matches.length === 1 && matches[0][1] === tag && !ids.includes(id);
+    assert(declared, `Universe Scale has a unique generated ${tag} for ${id}`);
+    if (declared) generatedOrOptionalIds.add(id);
+  }
   const missingCriticalReferences = referencedIds.filter(id => !ids.includes(id) && !/^card-|^interval-/.test(id) && !generatedOrOptionalIds.has(id));
   assert(missingCriticalReferences.length === 0, 'Every literal critical JS id reference exists or is generated/optional', {
     missingCriticalReferences
@@ -1452,8 +1492,10 @@ await section('Bounds Validation', () => {
   for (const id of ids) {
     const h = createHarness();
     h.loadPreset('kepler');
-    if (id === 'f_complex_life') h.click('complex-life-toggle');
-    if (id === 'f_x') h.click('x-toggle');
+    // The fake DOM does not register dynamically inserted research switches. Exercise
+    // validation on an explicitly active factor through the same model state API.
+    h.runExistingFunction('setResearchFilterEnabled', id, true);
+    h.runExistingFunction('invalidateScenarioResults');
     const baselineHash = snapshotVisibleHash(h);
     const original = {
       central: h.getValue(id),
@@ -1598,10 +1640,11 @@ await section('Occurrence Overlay Controls', () => {
     const hh = createHarness();
     hh.loadPreset('kepler');
     const baselineInputs = hh.snapshotAllScientificInputs();
-    hh.click('bayes-eta');
-    assertDeepEqual(hh.snapshotAllScientificInputs(), baselineInputs, 'Bryson η⊕ direct does not overwrite visible factorized occurrence fields');
+    assert(!hh.byId('bayes-eta'), 'Retired Bryson direct option has no selectable button');
+    assert(hh.setBayesian('bryson_eta_direct') === false, 'Legacy Bryson direct activation is rejected');
+    assertDeepEqual(hh.snapshotAllScientificInputs(), baselineInputs, 'Rejected Bryson activation preserves visible factorized occurrence fields');
     const directSnap = hh.getRuntimeSnapshot();
-    assert(directSnap.astronomyOverrideMode === 'bryson_eta_direct' && directSnap.occurrenceMode === 'eta_earth_direct', 'Bryson η⊕ direct sets direct occurrence mode', directSnap);
+    assert(directSnap.astronomyOverrideMode === null && directSnap.occurrenceMode === 'factorized', 'Rejected Bryson activation leaves factorized occurrence active', directSnap);
     hh.click('bayes-post');
     const postInputs = hh.snapshotAllScientificInputs();
     assert(postInputs.N_p_star === baselineInputs.N_p_star, 'Bryson -> Updated overlay preserves scenario N_p_star baseline', {
@@ -1624,8 +1667,8 @@ await section('Galaxy Presets', () => {
   const hh = createHarness();
   hh.loadPreset('kepler');
   const nGhzBefore = hh.getValue('N_GHZ');
-  const preset = hh.applyGalaxyPresetSelection('custom');
-  assert(!!preset && preset.name === 'Custom Galaxy X', 'Custom Galaxy X mode applies', preset);
+  hh.click('enable-galaxy-settings');
+  assert(hh.byId('enable-galaxy-settings').classList.contains('enabled'), 'Custom Galaxy X settings are enabled through the live control');
   assert(hh.getRuntimeSnapshot().galaxyName === 'Custom Galaxy X', 'Custom Galaxy X updates runtime galaxy name', hh.getRuntimeSnapshot());
   assert(hh.getValue('N_GHZ') === nGhzBefore, 'Custom Galaxy X does not overwrite N_GHZ', {
     before: nGhzBefore,
@@ -1745,8 +1788,11 @@ await section('SETI/Fermi Bottleneck', () => {
     { modelLabel: 'test radial reference', distance: 1000 },
     { count: 1e6, mode: 'dt', metrics }
   );
+  const detection = h.runExistingFunction('computeDetectionFilter', 1e6);
+  assert(detection && detection.p_temporal_pct > 0 && detection.p_temporal_pct < 1,
+    'The short-lifetime temporal overlap remains a small positive fraction', detection);
   assert(
-    context && /temporal mismatch/i.test(context.html || ''),
+    context && /the assumed temporal-overlap factor/i.test(context.html || ''),
     'Fermi bottleneck diagnosis preserves the small temporal-overlap term instead of flooring it to 1',
     { html: context && context.html ? context.html.slice(0, 1600) : context }
   );
@@ -1786,7 +1832,7 @@ await section('Export Share History', () => {
   const mc = runSeededMc(h, { samples: 64, seed: 202618, mcMode: 'presetLocal' });
   h.calculateDistanceToNearestPlanet();
   const json = h.buildJSONExportSnapshot();
-  assert(json && json.version === '2.18', 'JSON export contains version', json);
+  assert(json && json.version === '2.22', 'JSON export contains version', json);
   assert(json.preset === 'kepler', 'JSON export contains active preset', json);
   assert(json.scenario_state && json.scenario_state.state === 'preset', 'JSON export contains clean scenario state', json.scenario_state);
   assertRelApproxEqual(json.results.deterministic, h.getRuntimeSnapshot().deterministicPlanets, 1e-15, 'JSON deterministic equals current UI state');
@@ -1930,7 +1976,7 @@ await section('Cache Invalidation', () => {
     ['min', h => { h.setInputValue('N_GHZ_min', '4000000000'); h.dispatchInput('N_GHZ_min'); }],
     ['max', h => { h.setInputValue('N_GHZ_max', '30000000000'); h.dispatchInput('N_GHZ_max'); }],
     ['Occurrence overlay toggle', h => { h.click('bayes-pre'); }],
-    ['galaxy preset', h => { h.applyGalaxyPresetSelection('m31'); h.invalidateDisplayOrDistanceOnly(false); }],
+    ['galaxy settings', h => { h.click('enable-galaxy-settings'); }],
     ['advanced module', h => { h.setAdvancedModule('atmRet', true); h.invalidateScenarioResults(false); }],
     ['MC basis mode', h => { h.setInputValue('mc-basis-mode', 'globalEnvelope'); h.dispatchChange('mc-basis-mode'); }],
     ['sampling_uncertainty', h => { h.setInputValue('sampling_uncertainty', '40'); h.dispatchInput('sampling_uncertainty'); }]
@@ -1943,8 +1989,11 @@ await section('Cache Invalidation', () => {
     runSeededMc(h, { samples: 48, seed: 202622 });
     mutate(h);
     const after = h.getRuntimeSnapshot();
-    if (label === 'sampling_uncertainty' || label === 'MC basis mode' || label === 'galaxy preset') {
+    if (label === 'sampling_uncertainty' || label === 'MC basis mode') {
       assert(after.hasDeterministicCalculation === true, `${label}: deterministic state preserved when expected`, after);
+    } else if (label === 'galaxy settings') {
+      assert(after.hasDeterministicCalculation === false && after.monteCarloState !== 'current',
+        'Galaxy settings invalidate both counts because the star-count source may change', after);
     } else {
       assert(after.monteCarloState !== 'current' || after.chartStale.monteCarloChart === 'true', `${label}: MC result is stale or cleared after state change`, after);
     }

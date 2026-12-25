@@ -19,10 +19,10 @@ const sampleCount = 1200;
 // label. Differences between preset outputs come only from input central
 // values, not from the Monte Carlo method.
 const validBoundsLabels = new Set([
-  'Scenario-local preset uncertainty',
-  'Modified preset-local uncertainty / Uses visible bounds for edited fields and preset-local uncertainty for unchanged preset fields',
+  'Baseline-local uncertainty',
+  'Research-local uncertainty / Uses visible bounds for changed fields and baseline-local uncertainty for unchanged fields',
   'Custom input uncertainty / Uses visible input bounds',
-  'Global exploratory envelope / Not local preset uncertainty'
+  'Global exploratory envelope / Not local baseline uncertainty'
 ]);
 
 const presets = [
@@ -91,8 +91,8 @@ function createDocumentStub() {
   ensure('model-3d-disk').checked = true;
   ensure('model-3d-sphere').checked = true;
   ensure('adv_scale_length', 2.6);
-  ensure('adv_ghz_inner', 4.0);
-  ensure('adv_ghz_outer', 13.0);
+  ensure('adv_ghz_inner', 7.0);
+  ensure('adv_ghz_outer', 9.0);
   ensure('adv_met_thresh', -1.0);
   ensure('adv_radial_bins', 100);
   ensure('adv_temporal_R', 8.0);
@@ -178,7 +178,7 @@ function assertSummary(label, summary) {
       fail(`${label}: invalid or missing bounds label "${summary.boundsLabel}".`);
     }
 
-    const expectedBoundsLabel = 'Scenario-local preset uncertainty';
+    const expectedBoundsLabel = 'Baseline-local uncertainty';
     if (summary.boundsLabel !== expectedBoundsLabel) {
       fail(`${label}: named preset should use "${expectedBoundsLabel}", got "${summary.boundsLabel}".`);
     }

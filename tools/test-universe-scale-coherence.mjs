@@ -67,8 +67,8 @@ function createDocumentStub() {
   ensure('model-3d-disk').checked = true;
   ensure('model-3d-sphere').checked = true;
   ensure('adv_scale_length', 2.6);
-  ensure('adv_ghz_inner', 4.0);
-  ensure('adv_ghz_outer', 13.0);
+  ensure('adv_ghz_inner', 7.0);
+  ensure('adv_ghz_outer', 9.0);
   ensure('adv_met_thresh', -1.0);
   ensure('adv_radial_bins', 100);
   ensure('adv_temporal_R', 8.0);

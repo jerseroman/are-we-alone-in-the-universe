@@ -117,6 +117,8 @@ function loadValidationCalculator() {
       buildResolvedModelState,
       clearBoundIntervalWarnings,
       applyAdvancedModules,
+      setResearchFilterEnabled,
+      resetResearchFilterState,
       setH2OEnabled(value) { isH2OEnabled = !!value; },
       computePlanetsAdvanced
     };`,
@@ -417,6 +419,31 @@ for (const testCase of boundCases) {
     pass(`${testCase.name} normalizes advanced calculation value without mutating DOM.`);
   }
 });
+
+{
+  const calculator = loadValidationCalculator();
+  calculator.resetResearchFilterState();
+  const initialInputs = calculator.getInputs();
+  const initialResult = calculator.computePlanetsAdvanced(initialInputs);
+
+  calculator.setResearchFilterEnabled('f_stability', false);
+  const excludedInputs = calculator.getInputs();
+  const excludedResult = calculator.computePlanetsAdvanced(excludedInputs);
+
+  calculator.setResearchFilterEnabled('f_stability', true);
+  const restoredResult = calculator.computePlanetsAdvanced(calculator.getInputs());
+  const expectedExcluded = initialResult / initialInputs.f_stability;
+
+  if (excludedInputs.f_stability !== 1) {
+    fail(`Excluded research card f_stability was not neutral: ${excludedInputs.f_stability}.`);
+  } else if (!almostEqual(excludedResult, expectedExcluded)) {
+    fail(`Excluded research card did not remove exactly one factor: actual=${excludedResult}, expected=${expectedExcluded}.`);
+  } else if (!almostEqual(restoredResult, initialResult)) {
+    fail(`Re-enabled research card did not restore the initial result: actual=${restoredResult}, expected=${initialResult}.`);
+  } else {
+    pass('Research-card exclusion contributes neutral 1 and re-enabling restores the deterministic result exactly.');
+  }
+}
 
 {
   const calculator = loadValidationCalculator();

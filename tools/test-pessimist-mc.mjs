@@ -90,8 +90,8 @@ function createDocumentStub() {
   ensure('model-3d-disk').checked = true;
   ensure('model-3d-sphere').checked = true;
   ensure('adv_scale_length', 2.6);
-  ensure('adv_ghz_inner', 4.0);
-  ensure('adv_ghz_outer', 13.0);
+  ensure('adv_ghz_inner', 7.0);
+  ensure('adv_ghz_outer', 9.0);
   ensure('adv_met_thresh', -1.0);
   ensure('adv_radial_bins', 100);
   ensure('adv_temporal_R', 8.0);
@@ -196,8 +196,8 @@ for (const key of presetKeys) {
   const desc = calc.getMonteCarloBoundsDescriptor();
   observedModes.add(desc.mode);
   observedLabels.add(desc.label);
-  if (desc.mode === 'presetLocal' && desc.label === 'Scenario-local preset uncertainty') {
-    pass(`${key}: MC mode="presetLocal", label="Scenario-local preset uncertainty".`);
+  if (desc.mode === 'presetLocal' && desc.label === 'Baseline-local uncertainty') {
+    pass(`${key}: MC mode="presetLocal", label="Baseline-local uncertainty".`);
   } else {
     fail(`${key}: expected scenario-local preset MC; got mode="${desc.mode}", label="${desc.label}".`);
   }
@@ -310,7 +310,7 @@ for (const key of presetKeys) {
     );
   }
 
-  if (summary.boundsMode === 'presetLocal' && summary.boundsLabel === 'Scenario-local preset uncertainty') {
+  if (summary.boundsMode === 'presetLocal' && summary.boundsLabel === 'Baseline-local uncertainty') {
     pass(`${key} MC: mode is presetLocal scenario-local uncertainty.`);
   } else {
     fail(`${key} MC: expected presetLocal scenario-local uncertainty; got ${summary.boundsMode} / "${summary.boundsLabel}".`);
@@ -367,7 +367,7 @@ for (const key of presetKeys) {
 // ============================================================================
 // (7) Modified preset behaviour: editing only N_GHZ switches to
 //     modifiedPresetLocal. Edited fields use visible bounds; unchanged preset
-//     fields keep scenario-local preset uncertainty.
+//     fields keep baseline-local uncertainty.
 // ============================================================================
 {
   const calc = loadCalculator();
@@ -381,20 +381,20 @@ for (const key of presetKeys) {
   }
 
   const desc = calc.getMonteCarloBoundsDescriptor();
-  if (desc.mode === 'modifiedPresetLocal' && /Modified preset-local uncertainty/.test(desc.label)) {
+  if (desc.mode === 'modifiedPresetLocal' && /Research-local uncertainty/.test(desc.label)) {
     pass(
-      `Modified Pessimist uses modified preset-local uncertainty ` +
+      `Modified Pessimist uses research-local uncertainty ` +
       `(mode="${desc.mode}").`
     );
   } else {
     fail(
-      `Modified Pessimist should produce modified preset-local uncertainty; ` +
+      `Modified Pessimist should produce research-local uncertainty; ` +
       `got mode="${desc.mode}", label="${desc.label}".`
     );
   }
 
   // f_complex_life is unedited, so under modifiedPresetLocal it keeps
-  // scenario-local preset uncertainty (a non-degenerate band, not visible bounds).
+  // baseline-local uncertainty (a non-degenerate band, not visible bounds).
   const fState = calc.getParamSamplingState('f_complex_life');
   if (fState.lo < fState.hi && fState.basis === 'scenario-local') {
     pass(

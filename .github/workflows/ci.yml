@@ -1,4 +1,4 @@
-# CI for "Are We Alone in the Universe? Earth-like Planet Calculator" (v2.18+).
+# CI for "Are We Alone in the Universe? Earth-like Planet Calculator".
 # Version-neutral pipeline: `npm run test:all` is the stable release gate.
 # The deeper `test:absolute` and `test:deep` audits can be run locally;
 # see REPRODUCIBILITY.md for the full verification instructions.
@@ -9,10 +9,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    name: Static site verification
+    name: Calculator and methods verification
     runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_CHANNEL: chromium
 
     steps:
       - name: Check out repository
@@ -31,8 +36,17 @@ jobs:
             npm install
           fi
 
+      - name: Install Chromium for calculator checks
+        run: npx playwright install --with-deps chromium
+
       - name: Run stable test suite
         run: npm run test:all
+
+      - name: Check manuscript links and supplement
+        run: node tools/test-methods-paper.mjs
+
+      - name: Run browser regression suites
+        run: npm run test:browser
 
       - name: Verify static site
         run: node tools/verify-static-site.mjs

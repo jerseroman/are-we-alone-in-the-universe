@@ -1,101 +1,3 @@
-const sfCanvas = byId('starfield');
-
-const sfCtx = sfCanvas ? sfCanvas.getContext('2d') : null;
-
-let stars = [];
-
-function resizeSF() {
-  if (!sfCanvas) return;
-  sfCanvas.width = window.innerWidth;
-  sfCanvas.height = window.innerHeight;
-}
-
-function initStars() {
-  if (!sfCanvas) return;
-  stars = [];
-  const n = Math.floor((sfCanvas.width * sfCanvas.height) / 3200);
-
-  for (let i = 0; i < n; i++) {
-    const tier = Math.random() < 0.6 ? 0 : Math.random() < 0.75 ? 1 : 2;
-    const baseR =
-      tier === 0
-        ? 0.3 + Math.random() * 0.4
-        : tier === 1
-        ? 0.6 + Math.random() * 0.5
-        : 1.0 + Math.random() * 0.6;
-    const baseA =
-      tier === 0
-        ? 0.15 + Math.random() * 0.35
-        : tier === 1
-        ? 0.35 + Math.random() * 0.35
-        : 0.55 + Math.random() * 0.35;
-
-    const f1 = 0.000002 + Math.random() * 0.00000875;
-    const f2 = 0.00001 + Math.random() * 0.00003;
-    const deepFade = Math.random() < 0.18;
-    const r = 195 + Math.floor(Math.random() * 30);
-    const g = 210 + Math.floor(Math.random() * 20);
-    const b = 240 + Math.floor(Math.random() * 15);
-
-    stars.push({
-      x: Math.random() * sfCanvas.width,
-      y: Math.random() * sfCanvas.height,
-      r: baseR,
-      baseA,
-      f1,
-      f2,
-      p1: Math.random() * Math.PI * 2,
-      p2: Math.random() * Math.PI * 2,
-      deepFade,
-      dfPhase: Math.random() * Math.PI * 2,
-      dfSpeed: 0.00000075 + Math.random() * 0.0000025,
-      cr: r,
-      cg: g,
-      cb: b,
-      tier
-    });
-  }
-}
-
-function drawStars(t) {
-  if (!sfCtx || !sfCanvas) return;
-
-  sfCtx.clearRect(0, 0, sfCanvas.width, sfCanvas.height);
-
-  stars.forEach(s => {
-    const tw1 = 0.5 + 0.5 * Math.sin(t * s.f1 * 1000 + s.p1);
-    const tw2 = 0.5 + 0.5 * Math.sin(t * s.f2 * 1000 + s.p2);
-    let twinkle = tw1 * 0.75 + tw2 * 0.25;
-
-    if (s.deepFade) {
-      const df =
-        0.15 +
-        0.85 * (0.5 + 0.5 * Math.sin(t * s.dfSpeed * 1000 + s.dfPhase));
-      twinkle *= df;
-    }
-
-    const alpha = s.baseA * (0.25 + 0.75 * twinkle);
-
-    if (s.tier === 2 && twinkle > 0.8) {
-      const glowA = (twinkle - 0.8) * 0.8 * s.baseA;
-      const grd = sfCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 3.5);
-      grd.addColorStop(0, `rgba(${s.cr},${s.cg},${s.cb},${glowA})`);
-      grd.addColorStop(1, `rgba(${s.cr},${s.cg},${s.cb},0)`);
-      sfCtx.beginPath();
-      sfCtx.arc(s.x, s.y, s.r * 3.5, 0, Math.PI * 2);
-      sfCtx.fillStyle = grd;
-      sfCtx.fill();
-    }
-
-    sfCtx.beginPath();
-    sfCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    sfCtx.fillStyle = `rgba(${s.cr},${s.cg},${s.cb},${alpha})`;
-    sfCtx.fill();
-  });
-
-  requestAnimationFrame(drawStars);
-}
-
 function toggleSection(btn) {
   const body = btn.previousElementSibling;
   if (!body) return;
@@ -113,7 +15,10 @@ function toggleInterval(id) {
   const visible = row.classList.contains('visible');
 
   row.classList.toggle('visible', !visible);
-  if (btn) btn.classList.toggle('active', !visible);
+  if (btn) {
+    btn.classList.toggle('active', !visible);
+    btn.setAttribute('aria-expanded', String(!visible));
+  }
 }
 window.toggleInterval = toggleInterval;
 
@@ -145,8 +50,394 @@ function getVisibleIntervalMap() {
 }
 window.getVisibleIntervalMap = getVisibleIntervalMap;
 
+const LEGACY_RESEARCH_FILTER_TOGGLE_IDS = Object.freeze({
+  f_H2O: 'H2O-toggle',
+  f_CHNOPS: 'CHNOPS-toggle',
+  f_complex_life: 'complex-life-toggle',
+  f_x: 'x-toggle'
+});
+
+const PRIMARY_RESEARCH_FILTER_IDS = Object.freeze([
+  'N_GHZ',
+  'f_sun_type',
+  'f_sun_age'
+]);
+
+function initIntroductionDropdownLayout() {
+  if (typeof document.querySelector !== 'function' || typeof document.createElement !== 'function') return;
+  const page = document.querySelector('.page');
+  const header = document.querySelector('.header');
+  const intro = document.querySelector('.intro-dropdown');
+  const equationPanel = byId('research-equation-panel');
+  if (!page || !header || !intro || !equationPanel) return;
+
+  let staticShell = document.querySelector('.static-research-shell');
+  if (!staticShell) {
+    staticShell = document.createElement('div');
+    staticShell.className = 'static-research-shell';
+    equationPanel.parentNode.insertBefore(staticShell, equationPanel);
+  }
+
+  // Keep the page in this visual order:
+  // site header -> Read Introduction dropdown -> sticky Active Research Equation.
+  // Only the equation panel is sticky; everything above it scrolls away naturally.
+  if (header.parentNode !== page) page.insertBefore(header, page.firstChild);
+  if (staticShell.parentNode !== page) page.insertBefore(staticShell, equationPanel);
+  if (intro.parentNode !== page || intro.nextElementSibling !== staticShell) page.insertBefore(intro, staticShell);
+  if (equationPanel.parentNode !== staticShell) staticShell.appendChild(equationPanel);
+}
+
+function initFullscreenControl() {
+  const root = document.documentElement;
+  const button = byId('fullscreen-toggle');
+  if (!button || !document.fullscreenEnabled || !root.requestFullscreen || !document.exitFullscreen) return;
+  const status = byId('fullscreen-status');
+  const sync = () => {
+    const active = document.fullscreenElement === root;
+    button.querySelector('span').textContent = active ? 'Exit fullscreen' : 'Fullscreen';
+    button.title = active ? 'Exit fullscreen (Esc)' : 'Use the full screen';
+    status.textContent = '';
+  };
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await root.requestFullscreen();
+    } catch {
+      status.textContent = 'Fullscreen unavailable. Check your browser permissions.';
+    }
+  });
+  document.addEventListener('fullscreenchange', sync);
+  sync();
+}
+
+function initAdaptiveWorkspace() {
+  const rail = byId('workspace-rail');
+  if (!rail || typeof window.matchMedia !== 'function') return;
+  const root = document.documentElement;
+  const controls = document.querySelector('.layout-switch');
+  const nav = document.querySelector('.workspace-nav');
+  const main = nav.parentElement;
+  const equation = byId('research-equation-panel');
+  const insights = byId('model-insights');
+  const disclosure = byId('equation-alerts-disclosure');
+  const desktop = window.matchMedia('(min-width: 1440px)');
+  const preference = 'exoearth.workspace.layout';
+  let choice = 'wide';
+  try {
+    if (localStorage.getItem(preference) === 'standard') choice = 'standard';
+  } catch { /* Storage is optional for local files and private sessions. */ }
+
+  // Use one set of live controls. Moving them keeps listeners, input values and
+  // scientific state intact. The inline and sidebar disclosures open independently.
+  const expanded = { standard: false, wide: true };
+  const sizeRail = () => {
+    if (!rail.hidden) rail.style.setProperty('--shell-height', Math.ceil(getStaticResearchShellHeight()) + 'px');
+  };
+  function applyLayout() {
+    const wide = desktop.matches && choice === 'wide';
+    const layout = wide ? 'wide' : 'standard';
+    controls.hidden = !desktop.matches;
+    controls.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.layoutChoice === layout));
+    });
+    const previous = root.dataset.layout;
+    if (previous === layout) return;
+    if (previous) expanded[previous] = disclosure.open;
+    root.dataset.layout = layout;
+    if (wide || previous === 'wide') {
+      const focused = document.activeElement;
+      const keepOpen = disclosure.contains(focused) && disclosure.open;
+      rail.hidden = !wide;
+      const host = wide ? insights : equation;
+      host.append(byId('equation-state-note'), byId('model-gap'), disclosure);
+      (wide ? rail : main).prepend(nav);
+      disclosure.open = keepOpen || expanded[layout];
+      if (focused && focused !== document.body && document.activeElement !== focused) {
+        focused.focus({ preventScroll: true });
+      }
+    }
+    sizeRail();
+  }
+  controls.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+    choice = button.dataset.layoutChoice;
+    try { localStorage.setItem(preference, choice); } catch { /* Session only. */ }
+    applyLayout();
+  }));
+  desktop.addEventListener('change', applyLayout);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(sizeRail).observe(equation.parentElement);
+  }
+  applyLayout();
+  initFullscreenControl();
+}
+
+function initFilterWorkspaceLayout() {
+  const filterPanel = byId('astronomic-filters-panel');
+  const advancedPanel = byId('adv-panel');
+  const simulationPanel = byId('simulation-controls-panel');
+  const primaryGrid = byId('astronomic-filter-grid');
+  const hypotheticalGrid = byId('hypothetical-filter-grid');
+  if (!filterPanel) return;
+
+  // Present every former base/hypothetical card in one uninterrupted filter grid.
+  if (primaryGrid && hypotheticalGrid && hypotheticalGrid.parentNode) {
+    while (hypotheticalGrid.firstChild) primaryGrid.appendChild(hypotheticalGrid.firstChild);
+    hypotheticalGrid.remove();
+  }
+
+  // Keep every former additional module inside the same ASTRONIMIC FILTERS workspace.
+  if (advancedPanel && advancedPanel.parentNode !== filterPanel) filterPanel.appendChild(advancedPanel);
+
+  // Monte Carlo settings are controls, not filters, so keep them in their own peer panel.
+  if (simulationPanel && simulationPanel.parentNode === filterPanel && filterPanel.parentNode) {
+    filterPanel.parentNode.insertBefore(simulationPanel, filterPanel.nextSibling);
+  }
+}
+
+function syncResearchFilterUi() {
+  if (typeof RESEARCH_FILTER_DEFINITIONS === 'undefined') return;
+  RESEARCH_FILTER_DEFINITIONS.forEach(definition => {
+    const enabled = isResearchFilterEnabled(definition.id);
+    const control = typeof document.querySelector === 'function'
+      ? document.querySelector(`[data-research-filter="${definition.id}"]`)
+      : null;
+    const card = byId('card-' + definition.id);
+    if (control) {
+      control.setAttribute('aria-checked', enabled ? 'true' : 'false');
+      control.setAttribute('aria-label', `${enabled ? 'Remove' : 'Add'} ${definition.label} ${enabled ? 'from' : 'to'} the research model`);
+      const box = control.querySelector('.toggle-box');
+      const label = control.querySelector('.toggle-label-text');
+      if (box) box.classList.toggle('enabled', enabled);
+      if (label) label.textContent = enabled ? 'Selected' : 'Add filter';
+    }
+    if (card) card.classList.toggle('filter-excluded', !enabled);
+    if (card) card.classList.toggle('filter-selected', enabled);
+  });
+  renderResearchEquation();
+}
+
+// The per-card selection describes numeric inputs, never a new multiplier.
+// Preserve the origin of a manual edit, but do not attribute its value to a paper.
+const cardCalibrationState = new Map();
+
+function getCardCalibrationOptions(id, presetId = getScenarioOriginPreset()) {
+  const parameter = globalThis.SCIENTIFIC_PARAMETERS?.[id];
+  if (!parameter) return [];
+  const preset = PRESETS[presetId] || PRESETS.kepler;
+  const bounds = getPresetVisibleBounds(preset, id);
+  const variants = [
+    { id: 'scenario', label: 'Scenario values', value: preset[id], min: bounds.min, max: bounds.max },
+    { id: 'reference', label: 'Registry reference', value: parameter.central, min: parameter.min, max: parameter.max },
+    { id: 'lower', label: 'Lower sensitivity', value: parameter.min },
+    { id: 'upper', label: 'Upper sensitivity', value: parameter.max }
+  ];
+  const specific = globalThis.PARAMETER_SOURCE_OPTIONS?.[id];
+  if (specific) variants.push(specific);
+  variants.push({ id: 'custom', label: 'Custom' });
+  return variants.map(option => ({ min: option.value, max: option.value, ...option }));
+}
+
+function markCardCalibrationCustom(id) {
+  const previous = cardCalibrationState.get(id);
+  if (!previous || previous.selection === 'custom') return;
+  cardCalibrationState.set(id, { selection: 'custom', origin: previous.selection });
+}
+
+function updateCalibrationSelection(id, selection) {
+  const option = getCardCalibrationOptions(id).find(o => o.id === selection);
+  if (!option) return;
+  clearOccurrenceOverlayForManualEdit(id);
+  if (selection === 'custom') {
+    markCardCalibrationCustom(id);
+  } else {
+    cardCalibrationState.set(id, { selection, origin: null });
+    for (const [suffix, value] of [['', option.value], ['_min', option.min], ['_max', option.max]]) {
+      const field = byId(id + suffix);
+      if (field) field.value = String(value);
+      clearClampWarning(id + suffix);
+    }
+  }
+  invalidateScenarioResults();
+  renderResearchEquation();
+}
+
+function resetParameterCalibrations() {
+  cardCalibrationState.clear();
+  RESEARCH_FILTER_DEFINITIONS.forEach(({ id }) => cardCalibrationState.set(id, { selection: 'scenario', origin: null }));
+  for (const key of Object.keys(CONDITIONAL_PHYSICS)) {
+    const panel = byId('conditional-' + key + '-panel');
+    panel?.querySelectorAll?.('input').forEach(el => {
+      if (el.type === 'checkbox') el.checked = el.defaultChecked;
+      else el.value = el.defaultValue;
+    });
+  }
+}
+
+function initParameterCalibrations() {
+  if (!globalThis.SCIENTIFIC_PARAMETERS || !document.createElement) return;
+  for (const { id, label } of RESEARCH_FILTER_DEFINITIONS) {
+    const card = byId('card-' + id);
+    if (!card || !card.appendChild || byId('parameter-calibration-' + id)) continue;
+    const container = document.createElement('div');
+    container.className = 'parameter-calibration';
+    const title = document.createElement('label');
+    const select = document.createElement('select');
+    const description = document.createElement('small');
+    select.id = 'parameter-calibration-' + id;
+    select.setAttribute('data-workspace-only', '');
+    title.htmlFor = select.id;
+    title.textContent = 'Calibration';
+    description.id = select.id + '-note';
+    select.setAttribute('aria-label', label + ' calibration');
+    select.setAttribute('aria-describedby', description.id);
+    for (const choice of getCardCalibrationOptions(id)) {
+      const option = document.createElement('option');
+      option.value = choice.id;
+      option.textContent = choice.label;
+      select.appendChild(option);
+    }
+    if (BAYES.pre.overlay_fields.includes(id)) {
+      const overlay = document.createElement('option');
+      overlay.value = 'overlay';
+      overlay.textContent = 'Occurrence overlay';
+      overlay.disabled = true;
+      overlay.hidden = true;
+      select.appendChild(overlay);
+    }
+    select.addEventListener('change', () => updateCalibrationSelection(id, select.value));
+    for (const suffix of ['', '_min', '_max']) {
+      const field = byId(id + suffix);
+      const markManual = () => markCardCalibrationCustom(id);
+      field?.addEventListener('input', markManual);
+      field?.addEventListener('change', markManual);
+    }
+    container.append(title, select, description);
+    card.appendChild(container);
+  }
+}
+
+function serializeParameterCalibrations() {
+  const records = {};
+  if (!globalThis.SCIENTIFIC_PARAMETERS) return records;
+  const full = applyAdvancedModules(getInputs());
+  const sources = getTermSources(full);
+  const atm = getConditionalStatus('atmosphere') === 'active';
+  const tilt = getConditionalStatus('tilt') === 'active';
+  for (const { id } of RESEARCH_FILTER_DEFINITIONS) {
+    const parameter = globalThis.SCIENTIFIC_PARAMETERS[id];
+    if (!parameter) continue;
+    const options = getCardCalibrationOptions(id);
+    const state = cardCalibrationState.get(id) || { selection: 'scenario' };
+    const value = rawNumber(id, null);
+    const min = rawNumber(id + '_min', null);
+    const max = rawNumber(id + '_max', null);
+    const selected = options.find(o => o.id === state.selection);
+    const overlay = BAYES[astronomyOverrideMode]?.overlay_fields?.includes(id) && BAYES[astronomyOverrideMode]?.fields?.[id] === value;
+    const matches = selected && selected.value === value && selected.min === min && selected.max === max;
+    const choice = overlay ? 'overlay' : matches ? selected.id : 'custom';
+    const origin = choice === 'custom' ? (state.origin || (state.selection !== 'custom' ? state.selection : null)) : null;
+    const originOption = options.find(o => o.id === origin);
+    const specific = matches && selected.source;
+    const keys = parameter.provenance.sourceKeys;
+    const role = !isResearchFilterEnabled(id) ? 'off'
+      : (id === 'f_magnetosphere' && atm || id === 'f_lunar_stability' && tilt) ? 'mixture_weight'
+      : id === 'f_lunar_stability' && isAdvancedResearchModuleEnabled('spinObliquity') ? 'spin_boost'
+      : sources[id] || (id === 'N_GHZ' && getNGHZSource() !== 'manual_raw_N_GHZ') ? 'replaced' : 'active';
+    records[id] = {
+      selection_id: choice,
+      origin_selection_id: origin,
+      current_value_source: choice === 'custom' ? 'user_defined' : specific ? 'source_transfer' : choice,
+      source_keys: specific ? [specific] : choice === 'reference' ? [...keys] : [],
+      origin_source_keys: originOption?.source ? [originOption.source] : origin === 'reference' ? [...keys] : [],
+      source_note: specific ? selected.note : null,
+      value, min, max, effective_role: role
+    };
+  }
+  return records;
+}
+
+function refreshCalibrationControls() {
+  if (!document.querySelector?.('.parameter-calibration select')) return;
+  const state = getConditionalPhysicsSnapshot();
+  const messages = {
+    off: 'Off. Ordinary filters apply.',
+    paused_by_spin: 'Paused: Spin replaces this branch.',
+    requires_tilt_and_moon: 'Paused: select both Lunar Stabilizer and Favorable Tilt.',
+    requires_magnetic_field: 'Paused: select Magnetic Field.',
+    invalid_probability: 'Enter probabilities between 0 and 1.'
+  };
+  for (const [key, branch] of Object.entries(state)) {
+    const status = byId('conditional-' + key + '-status');
+    if (!status) continue;
+    status.textContent = branch.active
+      ? 'Active: ' + fmtConsoleValue(branch.effective) + (key === 'tilt'
+        ? ' tilt suitability. The separate tilt value and overlap control are ignored.'
+        : ' retention. The separate atmosphere factor is ignored.')
+      : messages[branch.status];
+  }
+  for (const [id, info] of Object.entries(serializeParameterCalibrations())) {
+    const select = byId('parameter-calibration-' + id);
+    if (!select) continue;
+    const option = info.selection_id;
+    select.value = option;
+    select.disabled = info.effective_role === 'replaced';
+    const notes = [];
+    if (select.disabled) notes.push('Replaced by the active model.');
+    if (info.selection_id === 'overlay') notes.push(astronomyOverrideMode === 'pre' ? 'Conservative occurrence inputs.' : 'Updated Kepler/Gaia inputs.');
+    if (info.selection_id === 'custom') notes.push('User value. References are context only.');
+    if (info.selection_id === 'reference') notes.push('Registry value and bounds.');
+    if (info.source_note) notes.push(info.source_note);
+    if (['lower', 'upper'].includes(option) || info.source_note) notes.push('Fixed in sampling.');
+    byId(select.id + '-note').textContent = notes.join(' ');
+  }
+}
+
+function initResearchFilterControls() {
+  if (typeof RESEARCH_FILTER_DEFINITIONS === 'undefined') return;
+
+  RESEARCH_FILTER_DEFINITIONS.forEach(definition => {
+    const card = byId('card-' + definition.id);
+    if (!card) return;
+
+    const legacyId = LEGACY_RESEARCH_FILTER_TOGGLE_IDS[definition.id];
+    const legacyToggle = legacyId ? byId(legacyId) : null;
+    const legacyRow = legacyToggle ? legacyToggle.closest('.toggle-row') : null;
+    if (legacyRow) legacyRow.remove();
+
+    let control = card.querySelector(`[data-research-filter="${definition.id}"]`);
+    if (!control) {
+      control = document.createElement('button');
+      control.type = 'button';
+      control.className = 'research-filter-toggle';
+      control.dataset.researchFilter = definition.id;
+      control.id = legacyId || 'filter-toggle-' + definition.id;
+      control.setAttribute('role', 'switch');
+      control.innerHTML =
+        '<span class="toggle-box" aria-hidden="true"></span>' +
+        '<span class="toggle-label-text"></span>';
+      if (typeof card.insertBefore === 'function') card.insertBefore(control, card.firstChild);
+      else card.appendChild(control);
+    }
+
+    if (control.dataset.filterBound !== 'true') {
+      control.dataset.filterBound = 'true';
+      control.addEventListener('click', () => {
+        const id = control.dataset.researchFilter;
+        setResearchFilterEnabled(id, !isResearchFilterEnabled(id));
+        syncResearchFilterUi();
+        invalidateScenarioResults();
+      });
+    }
+  });
+
+  syncResearchFilterUi();
+}
+
+window.syncResearchFilterUi = syncResearchFilterUi;
+
 const PRESET_BOUNDS_NOTE =
-  'Selecting a named scenario resets visible min/max fields; default Monte Carlo uses scenario-local uncertainty centered on that preset. Modified scenarios use visible custom bounds.';
+  'The starting reference state supplies the initial values and local uncertainty bands. Research-card changes use visible custom bounds where applicable.';
 
 function buildGalaxyOverridePresetNote() {
   if (!isGalaxySettingsEnabled) return '';
@@ -189,80 +480,6 @@ function syncPresetUi() {
   }
 }
 
-// Mark the factorized occurrence controls as bypassed while Bryson η⊕ direct mode is active.
-// In direct mode these three cards are made visually + functionally inert: greyed/dashed card,
-// disabled inputs, disabled ± interval buttons, a strong top badge, and aria-disabled metadata —
-// so they cannot be mistaken for live calculation inputs.
-function syncEtaReplacedControls() {
-  const replaced = getActiveOccurrenceMode() === 'eta_earth_direct';
-  const bypassTitle = 'Bypassed by η⊕ direct mode — diagnostic only, not used in the active calculation.';
-  ['N_p_star', 'f_composition', 'f_orbit'].forEach(id => {
-    const card = byId('card-' + id);
-    if (card) {
-      card.classList.toggle('bypassed-by-eta', replaced);
-      card.classList.toggle('eta-replaced', replaced); // backward-compat alias
-      card.setAttribute('aria-disabled', replaced ? 'true' : 'false');
-    }
-    // Disable / re-enable the numeric inputs (mean + min/max) so they are non-editable in direct mode.
-    [id, id + '_min', id + '_max'].forEach(fieldId => {
-      const input = byId(fieldId);
-      if (!input) return;
-      input.disabled = replaced;
-      input.readOnly = replaced;
-      input.setAttribute('aria-disabled', replaced ? 'true' : 'false');
-      if (replaced) input.setAttribute('title', bypassTitle);
-      else input.removeAttribute('title');
-    });
-    // Disable the ± interval toggle for the bypassed card.
-    const toggleBtn = card ? card.querySelector('.interval-toggle') : null;
-    if (toggleBtn) {
-      toggleBtn.disabled = replaced;
-      toggleBtn.setAttribute('aria-disabled', replaced ? 'true' : 'false');
-      if (replaced) toggleBtn.setAttribute('title', bypassTitle);
-      else toggleBtn.removeAttribute('title');
-    }
-  });
-  renderOccurrenceModeBanner();
-}
-
-// Single owner for the occurrence-mode banner above the parameter cards. It is rendered purely from
-// the current source of truth (astronomyOverrideMode + getActiveOccurrenceMode) and ALWAYS removes any
-// previous banner first, so it can never become a sticky DOM artifact. Preferred UX: factorized
-// overlays render NO banner (the upper Active calculation state box already shows the active term);
-// only Bryson η⊕ direct renders a strong, direct-mode-specific warning banner.
-function renderOccurrenceModeBanner() {
-  // 1. Always clear the previous banner before deciding the current state.
-  const existing = byId('occurrence-mode-banner');
-  if (existing) existing.remove();
-
-  // 2. No overlay / direct mode active -> no banner at all.
-  const mode = astronomyOverrideMode;
-  if (!mode) return;
-
-  const occurrenceMode = (typeof getActiveOccurrenceMode === 'function')
-    ? getActiveOccurrenceMode()
-    : 'factorized';
-
-  // 3. Factorized overlays (Conservative Kepler-era / Updated Kepler/Gaia): no full-width banner.
-  if (occurrenceMode === 'factorized') return;
-
-  // 4. Bryson η⊕ direct: render the strong, direct-mode banner above the (bypassed) occurrence cards.
-  if (occurrenceMode === 'eta_earth_direct') {
-    const anchor = byId('card-N_p_star');
-    const grid = anchor ? anchor.parentNode : null;
-    if (!grid) return;
-    const eta = Number(getActiveEtaEarthBryson()).toFixed(2);
-    const banner = document.createElement('div');
-    banner.id = 'occurrence-mode-banner';
-    banner.className = 'occurrence-mode-banner is-direct';
-    banner.setAttribute('role', 'status');
-    banner.setAttribute('aria-live', 'polite');
-    banner.textContent =
-      `Direct η⊕ occurrence replacement active / η⊕ = ${eta} replaces N_p_star × f_rocky × f_HZ.`;
-    grid.insertBefore(banner, anchor);
-  }
-}
-
 function fmtActiveStateNumber(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 'n/a';
@@ -288,9 +505,7 @@ function formatMonteCarloBasisDisplay(requested, resolved, occurrenceOverrideMod
   const labelFor = monteCarloBasisPlainLabel;
   if (requested === resolved) return `<strong>${escapeHtml(labelFor(resolved))}</strong>`;
   if (resolved === MONTE_CARLO_BASIS_MODES.modifiedPresetLocal && occurrenceOverrideMode) {
-    const tail = occurrenceOverrideMode === 'bryson_eta_direct'
-      ? 'preset-local with Bryson η⊕ direct override'
-      : 'preset-local with occurrence override';
+    const tail = 'preset-local with occurrence override';
     return `${escapeHtml(labelFor(requested))} → <strong>${escapeHtml(tail)}</strong>`;
   }
   return `${escapeHtml(labelFor(requested))} → <strong>${escapeHtml(labelFor(resolved))}</strong>`;
@@ -301,43 +516,25 @@ function renderActiveCalculationStateBox() {
   if (!body || typeof buildResolvedModelState !== 'function') return;
 
   const state = buildResolvedModelState();
-  const direct = state.occurrenceMode === 'eta_earth_direct';
-  const occurrenceLabel = direct
-    ? `Bryson direct eta = <strong>${fmtActiveStateNumber(state.etaEarth_used)}</strong>`
-    : state.occurrenceOverlayMode
+  const occurrenceLabel = state.occurrenceOverlayMode
       ? `Factorized with <strong>${escapeHtml(state.occurrenceOverlayMode)}</strong> rocky/HZ overlay`
       : '<strong>Scenario factorized</strong>';
-  const factorStatus = direct
-    ? 'N_p_star, f_rocky, and f_HZ are visible diagnostics; bypassed in the active occurrence term.'
-    : `N_p_star × f_rocky × f_HZ = <strong>${fmtActiveStateNumber(state.occurrenceTerm_used)}</strong>`;
+  const factorStatus = state.activeOccurrenceTerms.length
+    ? `${state.activeOccurrenceLabel} = <strong>${fmtActiveStateNumber(state.occurrenceTerm_used)}</strong>`
+    : 'No planetary occurrence terms selected';
   const mcBasis = formatMonteCarloBasisDisplay(
     state.monteCarlo.requestedBasisMode,
     state.monteCarlo.resolvedBasisMode,
     state.occurrenceOverlayMode
   );
 
-  // The active occurrence term is the single mathematical source of truth. Spell out which one it is
-  // so a user can never confuse Bryson η⊕ direct mode with a factorized rocky/HZ overlay.
-  const activeOccurrenceTerm = direct
-    ? `η⊕ direct = <strong>${fmtActiveStateNumber(state.occurrenceTerm_used)}</strong>`
-    : `N_p_star × f_rocky × f_HZ = <strong>${fmtActiveStateNumber(state.occurrenceTerm_used)}</strong>`;
-
   const rows = [
     ['Base scenario', `${escapeHtml(state.baseScenarioLabel)}${state.scenarioModified ? ' / modified' : ''}`],
     ['Occurrence mode', occurrenceLabel],
     ['N_GHZ used', `<strong>${fmtActiveStateNumber(state.N_GHZ_used)}</strong> / ${escapeHtml(formatNGHZSourceLabel(state.N_GHZ_source))}`],
     ['Occurrence controls', factorStatus],
-    ['Active occurrence term', activeOccurrenceTerm]
+    ['Active occurrence term', factorStatus]
   ];
-
-  // In direct mode also surface the bypassed factorized product, clearly labelled diagnostic only,
-  // so the user can see exactly what η⊕ replaced (e.g. 1.6 × 0.25 × 0.21 = 0.084).
-  if (direct) {
-    rows.push([
-      'Bypassed diagnostic factorized product',
-      `N_p_star × f_rocky × f_HZ = <strong>${fmtActiveStateNumber(state.factorizedOccurrenceTerm_visible)}</strong> / diagnostic only, not used`
-    ]);
-  }
 
   rows.push(['Monte Carlo basis', mcBasis]);
 
@@ -353,9 +550,8 @@ function syncBayesianUi() {
   // Only one astronomy-source button is active, and only while an override is actually applied.
   setPressedState(byId('bayes-pre'), astronomyOverrideMode === 'pre');
   setPressedState(byId('bayes-post'), astronomyOverrideMode === 'post');
-  setPressedState(byId('bayes-eta'), astronomyOverrideMode === 'bryson_eta_direct');
 
-  syncEtaReplacedControls();
+  renderResearchEquation();
 
   const note = byId('bayes-note');
   if (!note) return;
@@ -365,29 +561,17 @@ function syncBayesianUi() {
     note.innerHTML =
       `<strong>Scenario astronomy values active.</strong> No occurrence overlay applied. ` +
       `The scenario card supplies its own N_GHZ, host-star, planets-per-star, rocky, and habitable-zone values. ` +
-      `Click an occurrence overlay above to adjust the rocky/HZ occurrence fractions only, or Bryson η⊕ direct for a single combined occurrence term.` +
+      `Click an occurrence overlay above to adjust the rocky/HZ occurrence fractions only. The selected planet and size cards remain separate calculation factors.` +
       `<span style="display:block;margin-top:4px;">${ASTRONOMY_EXPORT_CAVEAT}</span>` +
       `<span style="display:block;margin-top:4px;">${PRESET_BOUNDS_NOTE}</span>`;
     renderActiveCalculationStateBox();
     return;
   }
 
-  const scenario = getScenarioState();
   const model = getAstronomyPriorModel();
-  const isEtaDirect = getActiveOccurrenceMode() === 'eta_earth_direct';
-  const isOverlay = Array.isArray(model.overlay_fields);
   const modeLead = `<strong>${model.shortLabel} active.</strong> `;
-  const autoLead = isOverlay
-    ? 'Rocky/HZ occurrence overlay active; it adjusts only the rocky fraction (f_rocky) and habitable-zone fraction (f_HZ) inside the currently selected scenario. It does not replace the scenario GHZ scale, host-star fraction, stellar-age filter, or planets-per-star value. '
-    : scenario.isModified
-      ? `Bryson η⊕ direct occurrence mode is attached to ${scenario.label}; the run is now a hybrid of the scenario and this direct occurrence term. `
-      : 'Bryson η⊕ direct occurrence mode active; it is separate from the four scenario cards. ';
-
-  const occurrenceLine = isEtaDirect
-    ? `<span style="display:block;margin-top:4px;">Occurrence term: <strong>direct η⊕</strong> = ${getActiveEtaEarthBryson().toPrecision(3)} (replaces the factorized product N_p × f_rocky × f_HZ).</span>`
-    : isOverlay
-      ? `<span style="display:block;margin-top:4px;">Occurrence term: <strong>rocky/HZ occurrence overlay</strong> over scenario N_p — f_rocky × f_HZ overlaid; full occurrence N_p × f_rocky × f_HZ = ${getAstronomyOccurrenceProxyFromValues().toPrecision(3)}.</span>`
-      : `<span style="display:block;margin-top:4px;">Occurrence term: <strong>factorized</strong> N_p × f_rocky × f_HZ = ${getAstronomyOccurrenceProxyFromValues().toPrecision(3)}; host-age weighted proxy = ${getAstronomyHostWeightedProxyFromValues().toPrecision(3)}.</span>`;
+  const autoLead = 'Rocky/HZ occurrence overlay active; it adjusts only the rocky fraction (f_rocky) and habitable-zone fraction (f_HZ) inside the currently selected scenario. It does not replace the scenario GHZ scale, host-star fraction, stellar-age filter, or planets-per-star value. ';
+  const occurrenceLine = `<span style="display:block;margin-top:4px;">Occurrence term: <strong>rocky/HZ occurrence overlay</strong> over scenario N_p — f_rocky × f_HZ overlaid; full occurrence N_p × f_rocky × f_HZ = ${getAstronomyOccurrenceProxyFromValues().toPrecision(3)}.</span>`;
 
   note.innerHTML =
     modeLead +
@@ -544,6 +728,16 @@ function renderConfigurationWarnings() {
 }
 
 function renderResultRealityCheck() {
+  const scopeNote = byId('result-model-scope');
+  const scopeCopy = byId('result-model-scope-copy');
+  if (scopeNote && scopeCopy) {
+    scopeNote.hidden = !hasDeterministicCalculation && !simulationCompleted;
+    const radialCount = getNGHZSource() === 'radial_ghz_integrator';
+    scopeCopy.textContent = 'Results are conditional model estimates, not observed object counts. ' +
+      (simulationCompleted ? 'The sampled interval propagates the configured input-distribution assumptions; it is not an observational confidence interval or a calibrated posterior. ' : '') +
+      (radialCount ? 'The radial normalization and geometry, density-profile fit errors, population conversion and heuristic radial weights are not sampled by Monte Carlo. ' :
+        'The alternative spatial-profile comparison does not replace the active star-count source. ');
+  }
   const box = byId('result-reality-check');
   const body = byId('result-reality-copy');
   if (!box || !body) return;
@@ -565,7 +759,7 @@ function renderResultRealityCheck() {
     );
   }
 
-  if (isMilkyWay && isComplexLifeEnabled && triggered.length) {
+  if (isMilkyWay && isComplexLifeEnabled && triggered.length && getDistanceApplicability().applicable) {
     const subject =
       triggered.length === 2
         ? 'Both the deterministic estimate and the Monte Carlo q50 median'
@@ -678,18 +872,35 @@ function renderConvergenceSummary() {
   }
 
   const stable = convergenceSummary.stableAt;
-  const total = convergenceSummary.checkpoints[convergenceSummary.checkpoints.length - 1].n;
-
-  if (stable !== null && stable < total) {
-    status.innerHTML =
-      `Running mean stabilised after roughly <strong>${stable.toLocaleString()}</strong> iterations ` +
-      `within ±<strong>${convergenceSummary.relTolPct.toFixed(0)}%</strong> of the final mean.`;
-  } else if (stable !== null) {
-    status.innerHTML =
-      `Running mean only settled by the final checkpoint. The estimate is usable, but more iterations would make the mean less path-dependent.`;
-  } else {
-    status.innerHTML =
-      `Running arithmetic mean is still drifting by more than ±<strong>${convergenceSummary.relTolPct.toFixed(0)}%</strong>. Consider increasing the iteration count before over-interpreting the Monte Carlo arithmetic mean.`;
+  const tolerance = convergenceSummary.relTolPct.toFixed(0);
+  status.innerHTML = stable !== null
+    ? `All monitored summaries stayed within ±${tolerance}% of their final values from checkpoint <strong>${stable.toLocaleString('en-US')}</strong>. This is a stability check, not proof of convergence.`
+    : `Stability not established: each statistic needs at least three final checkpoints within ±${tolerance}% of its final value.`;
+  const statistics = Object.entries(convergenceSummary.statistics || {});
+  if (statistics.length) {
+    status.innerHTML += '<br>' + statistics.map(([key, stat]) => {
+      const value = key === 'marginalExistenceProbability' ? fmtN(stat.finalValue * 100) + '%' : fmtN(stat.finalValue);
+      return `<strong>${stat.label}</strong> ${value} (${stat.stableAt ? 'stable from ' + stat.stableAt.toLocaleString('en-US') : 'unsettled'})`;
+    }).join(' · ');
+    if (convergenceSummary.statistics.marginalExistenceProbability) {
+      status.innerHTML += '<br>Mean P(≥1) averages the Poisson probability over draws, not at the median count.';
+    }
+  }
+  const precision = convergenceSummary.precision;
+  if (precision?.unavailable) {
+    status.innerHTML += '<br>' + precision.unavailable;
+  } else if (precision?.statistics) {
+    const summary = Object.entries(precision.statistics).map(([key, stat]) => {
+      const probability = key === 'marginalExistenceProbability';
+      const sd = probability ? stat.sd * 100 : stat.sd;
+      return `${stat.label}: ${sd.toPrecision(3)}${probability ? ' percentage points' : ''}`;
+    });
+    status.innerHTML += `<br><strong>Between-run SD · ${precision.runs.length} seeds × ${precision.iterationsPerRun.toLocaleString('en-US')} draws:</strong> ` +
+      summary.join(' · ') + '. This estimates numerical scatter for a single run, not astrophysical uncertainty. Four runs give a rough estimate; the first run remains the result.';
+  }
+  if (convergenceSummary.adaptiveEndpointIds?.length) {
+    const labels = convergenceSummary.adaptiveEndpointIds.map(id => SENS_LABELS[id] || id);
+    status.innerHTML += `<br><strong>Endpoint inputs:</strong> ${labels.join(', ')}. For a nonzero interval, an endpoint is the adaptive distribution’s location before truncation, not its median. Its sampled median shifts inward.`;
   }
 
   const convergenceAlert = getConvergenceAlert(convergenceSummary);
@@ -705,7 +916,7 @@ function renderConvergenceSummary() {
   chart.innerHTML = buildConvergenceSparkline(convergenceSummary.checkpoints);
   meta.innerHTML =
     `<span class="convergence-pill">Final mean ${fmtN(convergenceSummary.finalMean)}</span>` +
-    `<span class="convergence-pill">Tail drift ${convergenceSummary.tailDriftPct.toFixed(2)}%</span>` +
+    `<span class="convergence-pill">Mean tail drift ${Number.isFinite(convergenceSummary.tailDriftPct) ? convergenceSummary.tailDriftPct.toFixed(2) + '%' : 'n/a'}</span>` +
     `<span class="convergence-pill">${convergenceSummary.checkpoints.length} checkpoints sampled</span>`;
 
   box.style.display = 'block';
@@ -736,13 +947,12 @@ function invalidateResults(markCustom = true, clearDeterministic = true) {
   if (typeof resetActiveDistanceSnapshot === 'function') resetActiveDistanceSnapshot();
 
   lastResults = [];
-  lastSampleYields = [];
   lastMonteCarloRunMetadata = null;
   monteCarloYieldStats = null;
+  universeSampledGHZ = [];
   convergenceSummary = null;
   simulationEnvelope = null;
   monteCarloBoundsMode = '';
-  monteCarloBoundsLabel = '';
   monteCarloUncertaintyBasisLabel = '';
   monteCarloIntervalComparison = null;
   lastMonteCarloDisplayConfig = null;
@@ -764,20 +974,22 @@ function invalidateResults(markCustom = true, clearDeterministic = true) {
   if (clearDeterministic && byId('deterministicResult')) {
     byId('deterministicResult').textContent = '';
   }
+  if (byId('calculation-status')) byId('calculation-status').textContent = '';
   if (byId('monteCarloResult')) byId('monteCarloResult').textContent = '';
   if (byId('monteCarloMedian')) byId('monteCarloMedian').textContent = '';
   if (byId('stats')) byId('stats').textContent = '';
   if (byId('result-reality-check')) byId('result-reality-check').style.display = 'none';
+  if (byId('result-model-scope')) byId('result-model-scope').hidden = true;
   if (byId('result-reality-copy')) byId('result-reality-copy').innerHTML = '';
   if (byId('simulationModel')) byId('simulationModel').textContent = '';
   if (byId('robustEnvelopeResult')) byId('robustEnvelopeResult').textContent = '';
   if (byId('distance')) byId('distance').textContent = '';
-  if (byId('whereAreTheyBtn')) byId('whereAreTheyBtn').disabled = true;
   if (byId('fermi-box')) byId('fermi-box').classList.remove('visible');
   if (byId('fermi-summary')) byId('fermi-summary').innerHTML = '';
   if (byId('fermi-content')) byId('fermi-content').innerHTML = '';
   if (byId('fermi-tail')) byId('fermi-tail').innerHTML = '';
   if (byId('fermi-actions')) byId('fermi-actions').innerHTML = '';
+  clearFermiOverviewDisclosure();
   if (typeof clearCharts === 'function') clearCharts();
   if (byId('adv-tornado-container')) byId('adv-tornado-container').innerHTML = '';
 
@@ -788,6 +1000,7 @@ function invalidateResults(markCustom = true, clearDeterministic = true) {
 
   renderCalculationConsole();
   updateShareButtons();
+  renderGalaxyAnnulusSelector();
 }
 
 function invalidateScenarioResults(clearDeterministic = true) {
@@ -809,7 +1022,7 @@ function fmtConsoleValue(v) {
   if (abs < 0.001 || abs >= 1e9) return v.toExponential(3);
   if (abs < 1) return v.toFixed(6).replace(/\.?0+$/, '');
   if (abs < 1000) return v.toFixed(4).replace(/\.?0+$/, '');
-  return Math.round(v).toLocaleString();
+  return Math.round(v).toLocaleString('en-US');
 }
 
 function escapeHtml(str) {
@@ -843,6 +1056,42 @@ function fmtLatexNumber(v) {
   return sign + body;
 }
 
+function fmtEquationValueNumber(value) {
+  const v = Number(value);
+  if (!Number.isFinite(v)) return '';
+  if (v === 0) return '0';
+
+  const sign = v < 0 ? '-' : '';
+  const abs = Math.abs(v);
+
+  if (abs < 0.001 || abs >= 1e6) {
+    const [rawMantissa, rawExponent] = abs.toExponential(2).split('e');
+    const mantissa = rawMantissa.replace(/\.?0+$/, '');
+    const exponent = parseInt(rawExponent, 10);
+    return mantissa === '1'
+      ? `${sign}10^{${exponent}}`
+      : `${sign}${mantissa}\\!\\times\\!10^{${exponent}}`;
+  }
+
+  if (abs < 1) return sign + abs.toPrecision(3).replace(/\.?0+$/, '');
+  if (abs < 1000) return sign + abs.toPrecision(4).replace(/\.?0+$/, '');
+  return sign + Math.round(abs).toLocaleString('en-US').replace(/,/g, '{,}');
+}
+
+function buildResearchEquationToken(latex, value) {
+  const valueLabel = fmtEquationValueNumber(value);
+  return valueLabel ? `${latex}{\\scriptscriptstyle=${valueLabel}}` : latex;
+}
+
+function getResearchEquationFullInputs() {
+  if (typeof getInputs !== 'function' || typeof applyAdvancedModules !== 'function') return null;
+  try {
+    return applyAdvancedModules(getInputs());
+  } catch (_) {
+    return null;
+  }
+}
+
 function buildLatexProductEquation(lhs, tokens, wrapAfter = 6) {
   const parts = (tokens || []).filter(Boolean).map(String);
   if (!parts.length) return [`${lhs} &= 1`];
@@ -850,7 +1099,7 @@ function buildLatexProductEquation(lhs, tokens, wrapAfter = 6) {
   const lines = [];
   for (let i = 0; i < parts.length; i += wrapAfter) {
     const chunk = parts.slice(i, i + wrapAfter).join(' \\cdot ');
-    lines.push(`${i === 0 ? `${lhs} &= ` : '&= '}${chunk}`);
+    lines.push(i === 0 ? `${lhs} &= ${chunk}` : `&\\quad{}\\cdot ${chunk}`);
   }
   return lines;
 }
@@ -884,85 +1133,481 @@ function typesetMathInElement(el, retries = 8) {
   }
 }
 
-function buildConsoleDetectionTrace(planetCount) {
-  const N_planets = Math.max(0, Number(planetCount) || 0);
-  const L = Math.max(1, rawNumber('detection-L', 30000));
-  const f_tx = clamp01(rawNumber('detection-f_tx', 0.01));
-  const T_gal_yr = 13.5e9;
-  const geom = getGHZGeometryLy();
-  const manualEarthDist = getGalaxyEarthDistance();
-  const isExternalReference = galaxyName !== 'Milky Way (MW)' && galaxyName !== 'Custom Galaxy X';
-  const earthDist = isExternalReference
-    ? (manualEarthDist > 0 ? manualEarthDist : galaxyDistances[galaxyName])
-    : null;
-  const d_gal_ly = geom.outerLy > 0 ? Math.round(geom.outerLy / GHZ_OUTER_FRAC) * 2 : (isGalaxySettingsEnabled ? Math.max(1000, pf('galaxy-diameter')) : 100000);
+function getActiveResearchEquationState() {
+  const enabled = id => typeof isResearchFilterEnabled === 'function' && isResearchFilterEnabled(id);
+  const moduleOn = key =>
+    typeof ADV !== 'undefined' && ADV.enabled && ADV.modules[key] && ADV.modules[key].enabled;
+  const fullInputs = getResearchEquationFullInputs();
+  // Terms come from the same resolved inputs the calculation multiplies (see
+  // getActiveEquationTerms in calculator-core.js); this function only formats them.
+  const terms = fullInputs && typeof getActiveEquationTerms === 'function'
+    ? getActiveEquationTerms(fullInputs)
+    : [];
+  const tokens = terms.map(term => buildResearchEquationToken(term.latex, term.value));
+  const tokenKeys = terms.map(term => term.overlapKey);
+  const perStar = !terms.some(term => term.key === 'N_GHZ');
 
-  if (N_planets <= 0 || geom.area <= 0) return null;
+  const diagnostics = [
+    ['ard', 'ARD'],
+    ['sensitivity', 'Sensitivity'],
+    ['temporal', 'Temporal habitability']
+  ].filter(([key]) => moduleOn(key)).map(([, label]) => label);
 
-  const N_tx_total = N_planets * f_tx;
-  const p_temporal = Math.min(1, L / T_gal_yr);
+  const enabledBaseCount = typeof RESEARCH_FILTER_DEFINITIONS === 'undefined'
+    ? 0
+    : RESEARCH_FILTER_DEFINITIONS.filter(definition => enabled(definition.id)).length;
+  const enabledModuleCount = typeof ADV === 'undefined'
+    ? 0
+    : Object.values(ADV.modules).filter(module => module.enabled).length;
 
-  if (isExternalReference && Number.isFinite(earthDist) && earthDist > 0) {
-    const range_gate = L >= earthDist ? 1 : 0;
-    const N_within = N_tx_total * range_gate;
-    const N_det = N_within * p_temporal;
-    const p_detect = 1 - Math.exp(-Math.max(0, N_det));
+  return { terms, tokens, tokenKeys, perStar, diagnostics, enabledBaseCount, enabledModuleCount };
+}
 
-    return {
-      branch: 'external-range-gate',
-      N_planets,
-      L,
-      f_tx,
-      T_gal_yr,
-      d_horizon: Math.round(Math.min(L, earthDist)),
-      geom_area: geom.area,
-      area_det: null,
-      area_fraction: null,
-      N_tx_total,
-      rho_2d: null,
-      N_within,
-      p_temporal,
-      N_det,
-      p_detect_pct: p_detect * 100,
-      lambda_det: null,
-      d_nearest_det: range_gate ? earthDist : Infinity,
-      is_external_reference: true,
-      earth_distance: earthDist,
-      range_gate
+function renderResearchEquation() {
+  syncUniverseReferenceControls();
+  refreshCalibrationControls();
+  const equation = byId('equation-latex');
+  if (!equation) return;
+  const state = getActiveResearchEquationState();
+  const panel = byId('research-equation-panel');
+  const scenarioSummary = byId('scenario-active-summary');
+  if (scenarioSummary) {
+    const scenario = getScenarioState();
+    const modeLabels = {
+      pre: 'conservative Kepler-era overlay',
+      post: 'updated Kepler/Gaia overlay'
     };
+    const mode = modeLabels[astronomyOverrideMode] || 'factorized occurrence';
+    const selected = state.enabledBaseCount + state.enabledModuleCount;
+    const summaryText =
+      `Active: ${scenario.label} values · ${selected} selected card${selected === 1 ? '' : 's'} · ${mode}. ` +
+      'Open to switch presets or occurrence overlays.';
+    if (scenarioSummary.textContent !== summaryText) scenarioSummary.textContent = summaryText;
   }
 
-  const d_horizon = Math.min(L, d_gal_ly);
-  const area_det = Math.min(Math.PI * d_horizon * d_horizon, geom.area);
-  const area_fraction = geom.area > 0 ? area_det / geom.area : 0;
-  const rho_2d = N_tx_total / geom.area;
-  const N_within = rho_2d * area_det;
-  const N_det = N_within * p_temporal;
-  const p_detect = 1 - Math.exp(-Math.max(0, N_det));
-  const lambda_det = area_det > 0 ? N_det / area_det : 0;
-  const d_nearest_det = lambda_det > 0 ? E_from(lambda_det, 2) : Infinity;
+  const gap = byId('model-gap');
+  if (gap) {
+    const semantics = getCurrentResultSemantics();
+    const headline = byId('insights-headline');
+    if (headline) {
+      headline.textContent = semantics.headline;
+      byId('insights-description').textContent = semantics.incompleteModel && state.tokens.length
+        ? '' : semantics.shortDescription;
+    }
+    gap.hidden = !semantics.incompleteModel || !state.tokens.length;
+    byId('model-gap-reason').textContent = gap.hidden ? '' : semantics.shortDescription;
+  }
+  if (!state.tokens.length) {
+    renderEquationOverlapAlerts([]);
+    const note = byId('equation-state-note');
+    if (note) note.textContent = '';
+    equation.innerHTML = '';
+    if (panel) panel.hidden = true;
+    renderLayerBreakdown();
+    return;
+  }
 
+  if (panel) panel.hidden = false;
+  const overlapFindings = typeof getFactorOverlapFindings === 'function' ? getFactorOverlapFindings() : [];
+  const flaggedSeverity = new Map();
+  overlapFindings.forEach(finding => {
+    finding.termKeys.forEach(key => {
+      if (flaggedSeverity.get(key) !== 'duplicate') flaggedSeverity.set(key, finding.severity);
+    });
+  });
+  // Flagged terms use only macros bundled with the page's MathJax (\class and \color need
+  // extensions that are not loaded): \boxed = double counting, \underline = overlap.
+  // styles.css colours them via #equation-latex mjx-menclose / mjx-munder.
+  const displayTokens = state.tokens.map((token, index) => {
+    const severity = flaggedSeverity.get(state.tokenKeys[index]);
+    if (severity === 'duplicate') return `\\boxed{${token}}`;
+    if (severity === 'overlap') return `\\underline{${token}}`;
+    return token;
+  });
+  // Without the N_GHZ star count the product is a per-star yield, not a planet count.
+  const lhs = state.perStar ? 'N/N_{\\star}' : 'N';
+  const aligned = buildLatexProductEquation(lhs, displayTokens, Math.max(1, displayTokens.length)).join(' \\\\ ');
+  equation.innerHTML = `\\[\\begin{aligned}${aligned}\\end{aligned}\\]`;
+  if (document.readyState === 'complete' && !globalThis.MathJax?.typesetPromise) {
+    equation.textContent = (state.perStar ? 'N/N★' : 'N') + ' = ' +
+      state.terms.map(t => t.key + ' (' + fmtN(t.value) + ')').join(' × ');
+  }
+  const evidenceFindings = typeof getModelEvidenceFindings === 'function' ? getModelEvidenceFindings() : [];
+  renderEquationOverlapAlerts([...overlapFindings, ...evidenceFindings]);
+  renderLayerBreakdown();
+
+  const note = byId('equation-state-note');
+  if (note) {
+    const diagnosticNote = state.diagnostics.length
+      ? ` Diagnostic modules active without an equation multiplier: ${state.diagnostics.join(', ')}.`
+      : '';
+    const totalSelected = state.enabledBaseCount + state.enabledModuleCount;
+    const enteredDependence = getMoonTiltDependencePercent();
+    const moonTiltFinding = overlapFindings.find(finding => finding.code === 'OVERLAP_MOON_TILT');
+    const moonTiltScenario = enteredDependence === null ? '' :
+      ` Moon–tilt joint scenario: ${enteredDependence}% assumed positive dependence ` +
+      `(${moonTiltFinding?.moonTiltScenario?.affectsCurrentProduct ? 'applied' : 'no numerical effect in the current configuration'}; uncalibrated).`;
+    note.textContent =
+      `${totalSelected} filter card${totalSelected === 1 ? '' : 's'} selected.` + diagnosticNote + moonTiltScenario;
+  }
+  typesetMathInElement(equation);
+}
+
+const OVERLAP_ALERT_BADGES = Object.freeze({
+  duplicate: 'Possible double counting',
+  overlap: 'Possible overlap',
+  contested: 'Contested',
+  calibration: 'Calibration'
+});
+
+// Findings that ask for an edit stay visible; assumption and calibration notes are listed in
+// the disclosure with a count.
+const ACTION_ALERT_SEVERITIES = new Set(['duplicate', 'overlap']);
+
+function buildMoonTiltDependenceControlHtml(finding) {
+  const s = finding.moonTiltScenario;
+  if (!s) return '';
+  const entered = s.enteredPercent === null ? '' : String(s.enteredPercent);
+  const relative = s.ratioToIndependent === null
+    ? 'The independent product is zero, so a percentage change in N is undefined.'
+    : `At fixed other factors, this pair gives N ×${s.ratioToIndependent.toFixed(3)} (${((s.ratioToIndependent - 1) * 100).toFixed(1)}% above the blank setting).`;
+  return (
+    `<details class="moon-tilt-dependence"${s.enteredPercent === null ? '' : ' open'}>` +
+      '<summary>Adjust the joint moon–tilt scenario</summary>' +
+      '<label for="moon-tilt-dependence-input">Assumed positive dependence (0–100%)</label>' +
+      `<input id="moon-tilt-dependence-input" data-moon-tilt-dependence type="number" min="0" max="100" step="any" inputmode="decimal" value="${escapeHtml(entered)}" placeholder="Blank = original product" aria-describedby="moon-tilt-dependence-note">` +
+      '<div class="moon-tilt-dependence-error" role="alert" hidden></div>' +
+      '<div class="moon-tilt-dependence-note" id="moon-tilt-dependence-note">' +
+        'For this scenario the two cards are treated as marginal model probabilities. Blank or 0% uses their original independent product. 100% uses maximal positive dependence: min(f_moon, f_ε). An entered value changes deterministic and Monte Carlo calculations after rerunning. The percentage is an uncalibrated mixture weight, not a measured overlap or correlation coefficient. Treat this pair separately from other warnings.' +
+      '</div>' +
+      `<output class="moon-tilt-dependence-result">Current pair: ${s.moonMarginal.toFixed(3)} × ${s.tiltMarginal.toFixed(3)} → joint ${s.selectedJoint.toFixed(3)}. ${relative}</output>` +
+      '<div class="moon-tilt-dependence-sources">Model context: ' +
+        '<a href="https://doi.org/10.1038/361615a0" target="_blank" rel="noopener noreferrer">Laskar et al. (1993)</a> · ' +
+        '<a href="https://doi.org/10.1016/j.icarus.2011.10.013" target="_blank" rel="noopener noreferrer">Lissauer et al. (2012)</a>' +
+      '</div>' +
+    '</details>'
+  );
+}
+
+function buildOverlapAlertHtml(finding) {
+  const filterLabel = finding.filters?.find(filter => filter.id === finding.fixFilterId)?.label || finding.fixFilterId;
+  const fixButton = finding.fixFilterId
+    ? `<button class="overlap-fix-btn" type="button" data-overlap-fix="${escapeHtml(finding.fixFilterId)}">Remove ${escapeHtml(filterLabel)}</button>`
+    : '';
+  const impact = finding.impactText ? ` <strong>${escapeHtml(finding.impactText)}</strong>` : '';
+  const moonTilt = buildMoonTiltDependenceControlHtml(finding);
+  const moonTiltMobileSummary = finding.moonTiltScenario
+    ? '<div class="moon-tilt-mobile-summary">Moon stabilizer and favorable tilt may overlap. Their default product assumes independence.</div>'
+    : '';
+  const badge = finding.moonTiltScenario
+    ? finding.moonTiltScenario.enteredPercent > 0 ? 'Joint scenario active' : 'Possible double counting'
+    : OVERLAP_ALERT_BADGES[finding.severity] || 'Note';
+  return (
+    `<div class="overlap-alert overlap-alert--${finding.severity}${finding.moonTiltScenario?.enteredPercent > 0 ? ' overlap-alert--joint-active' : ''}" data-overlap-code="${escapeHtml(finding.code)}">` +
+    `<div class="overlap-alert-head">` +
+    `<span class="overlap-alert-badge">${badge}</span>` +
+    `<span class="overlap-alert-title">${escapeHtml(finding.filterTitle || finding.title)}</span>` +
+    fixButton +
+    `</div>` +
+    `<div class="overlap-alert-copy">${escapeHtml(finding.explanation)}${impact} ${escapeHtml(finding.fixText)}</div>` +
+    moonTiltMobileSummary +
+    moonTilt +
+    `</div>`
+  );
+}
+
+// Keep cross-references on both affected cards, outside the sticky panel. These are
+// warnings about the selected definitions, not automatic changes to any model factor.
+function renderResearchCardOverlapNotes(findings) {
+  if (typeof document.querySelectorAll !== 'function' || typeof document.createElement !== 'function') return;
+  const byTarget = new Map();
+  findings.filter(finding => Array.isArray(finding.filters)).forEach(finding => {
+    finding.filters.forEach(filter => {
+      if (!byTarget.has(filter.targetId)) byTarget.set(filter.targetId, []);
+      byTarget.get(filter.targetId).push({ finding, filter });
+    });
+  });
+  document.querySelectorAll('.filter-overlap-note').forEach(note => {
+    if (!byTarget.has(note.dataset.overlapTarget)) note.remove();
+  });
+  byTarget.forEach((entries, targetId) => {
+    const card = byId(targetId);
+    if (!card) return;
+    let note = card.querySelector('.filter-overlap-note');
+    const others = [...new Set(entries.flatMap(({ finding, filter }) =>
+      finding.filters.filter(other => other.id !== filter.id).map(other => other.label)))];
+    const html = `<summary>Possible overlap with: ${others.map(escapeHtml).join('; ')}</summary>` +
+      entries.map(({ finding }) =>
+        `<div class="filter-overlap-reason" data-overlap-code="${escapeHtml(finding.code)}">` +
+        `<strong>${escapeHtml(finding.filterTitle)}</strong>` +
+        `<p>${escapeHtml(finding.explanation)}</p><p>${escapeHtml(finding.fixText)}</p></div>`
+      ).join('') +
+      '<p class="filter-overlap-policy">Both cards remain selected. No automatic correction is applied. ' +
+      'An association is not a measured overlap fraction. Define subsequent filters conditionally, or use an explicit joint scenario where available. ' +
+      'The rule list is not exhaustive; absence of a warning does not establish independence.</p>';
+    if (!note) {
+      note = document.createElement('details');
+      note.className = 'filter-overlap-note';
+      note.dataset.overlapTarget = targetId;
+      card.appendChild(note);
+    }
+    // Avoid replacing the focused summary on every input event, and retain disclosure state.
+    if (note.innerHTML !== html) note.innerHTML = html;
+  });
+}
+
+function bindOverlapFixButtons(box) {
+  if (box.dataset.fixBound === 'true') return;
+  box.dataset.fixBound = 'true';
+  box.addEventListener('click', event => {
+    const button = event.target.closest('[data-overlap-fix]');
+    if (!button) return;
+    setResearchFilterEnabled(button.dataset.overlapFix, false);
+    syncResearchFilterUi();
+    invalidateScenarioResults();
+  });
+  box.addEventListener('change', event => {
+    const input = event.target.closest('[data-moon-tilt-dependence]');
+    if (!input) return;
+    const raw = String(input.value).trim();
+    const percent = raw === '' ? null : Number(raw);
+    if (input.validity.badInput || (percent !== null && (!Number.isFinite(percent) || percent < 0 || percent > 100))) {
+      const previous = getMoonTiltDependencePercent();
+      input.value = previous === null ? '' : String(previous);
+      const error = input.closest('details')?.querySelector('.moon-tilt-dependence-error');
+      if (error) {
+        error.textContent = 'Enter a number from 0 to 100, or leave the field blank. The previous setting is unchanged.';
+        error.hidden = false;
+      }
+      return;
+    }
+    const error = input.closest('details')?.querySelector('.moon-tilt-dependence-error');
+    if (error) error.hidden = true;
+    if (getMoonTiltDependencePercent() === percent) return;
+    const wasOpen = input.closest('details')?.open;
+    setMoonTiltDependencePercent(percent);
+    invalidateScenarioResults();
+    renderResearchEquation();
+    if (wasOpen) {
+      const next = box.querySelector('[data-overlap-code="OVERLAP_MOON_TILT"] .moon-tilt-dependence');
+      if (next) next.open = true;
+    }
+  });
+}
+
+function renderEquationOverlapAlerts(findings) {
+  renderResearchCardOverlapNotes(findings);
+  const actionBox = byId('equation-action-alerts');
+  const box = byId('equation-overlap-alerts');
+  const disclosure = byId('equation-alerts-disclosure');
+  const count = byId('equation-alerts-count');
+  const actions = findings.filter(finding => ACTION_ALERT_SEVERITIES.has(finding.severity));
+  const notes = findings.filter(finding => !ACTION_ALERT_SEVERITIES.has(finding.severity));
+
+  if (actionBox) {
+    actionBox.hidden = !actions.length;
+    actionBox.innerHTML = actions.map(buildOverlapAlertHtml).join('');
+    bindOverlapFixButtons(actionBox);
+  }
+
+  if (!box) return;
+  if (!findings.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    if (disclosure) disclosure.hidden = true;
+    if (count && count.textContent) count.textContent = '';
+    return;
+  }
+
+  box.hidden = !notes.length;
+  if (disclosure) disclosure.hidden = false;
+  if (count) {
+    const countText = [
+      actions.length && (actions.length + ' model warning' + (actions.length === 1 ? '' : 's')),
+      notes.length && (notes.length + ' assumption note' + (notes.length === 1 ? '' : 's'))
+    ].filter(Boolean).join(' · ') + ' — view details';
+    if (count.textContent !== countText) count.textContent = countText;
+  }
+  box.innerHTML = notes.map(buildOverlapAlertHtml).join('');
+  bindOverlapFixButtons(box);
+}
+
+function formatLayerOrders(orders) {
+  if (orders === null) return '';
+  if (Math.abs(orders) < 0.005) return '0 orders';
+  return `${orders > 0 ? '+' : '−'}${Math.abs(orders).toFixed(2)} orders`;
+}
+
+// What the result is when the active equation ends after a given layer, with and without a
+// star count (without one the product is a fraction or a yield per star).
+const LAYER_END_DESCRIPTIONS = Object.freeze({
+  count: Object.freeze({
+    stellar: 'a star count, not planets',
+    host: 'the number of eligible host stars, not planets',
+    occurrence: 'the number of planets from the occurrence terms, before any physical or planetary assumption',
+    physical: 'the number of planets after the selected physical and planetary assumptions'
+  }),
+  perStar: Object.freeze({
+    host: 'the fraction of stars that are eligible hosts, not planets',
+    occurrence: 'planets per star from the occurrence terms, before any physical or planetary assumption',
+    physical: 'planets per star after the selected physical and planetary assumptions'
+  })
+});
+
+function joinLabels(labels) {
+  if (labels.length <= 1) return labels.join('');
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
+// Result by layer: the active product regrouped by content layer, with each term's evidence
+// class shown as a separate badge. Zero factors are reported as N = 0, never as log10(0).
+function renderLayerBreakdown() {
+  const section = byId('layer-breakdown');
+  const rows = byId('layer-breakdown-rows');
+  const hypothetical = byId('layer-breakdown-hypothetical');
+  if (!section || !rows) return;
+  const full = getResearchEquationFullInputs();
+  const breakdown = full && typeof getEquationLayerBreakdown === 'function'
+    ? getEquationLayerBreakdown(full)
+    : null;
+  if (!breakdown || !breakdown.layers.some(layer => layer.terms.length)) {
+    section.hidden = true;
+    rows.innerHTML = '';
+    if (hypothetical) hypothetical.textContent = '';
+    return;
+  }
+
+  const steps = byId('factor-steps-body');
+  if (steps) {
+    let running = 1;
+    const terms = getActiveEquationTerms(full);
+    const rows = terms.map(term => {
+      running *= term.value;
+      const orders = term.value > 0 ? Math.log10(term.value) : -Infinity;
+      const width = Math.min(100, Math.abs(orders) * 20);
+      return '<tr><th scope="row">' + term.key + '</th><td>× ' + fmtN(term.value) +
+        '</td><td><span class="step-bar ' + (orders < 0 ? 'loss' : 'gain') +
+        '" style="width:' + width + '%"></span></td><td>' + fmtN(running) + '</td></tr>';
+    }).join('');
+    steps.innerHTML = '<p>Central values in equation order. Bar length shows the absolute change in log₁₀ units (capped at 5). Intermediate products need not be populations.</p>' +
+      '<table><thead><tr><th>Term</th><th>Multiplier</th><th>Change</th><th>Product</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  // The star count sets the scale; bars compare only the fraction layers after it.
+  const maxAbsOrders = Math.max(
+    0.01,
+    ...breakdown.layers
+      .filter(layer => layer.id !== 'stellar')
+      .map(layer => (layer.orders === null ? 0 : Math.abs(layer.orders)))
+  );
+  const unit = breakdown.perStar ? ' per star' : '';
+  // Same left-hand side as the active equation: without a star count it is N/N⋆.
+  const lhs = breakdown.perStar ? 'N/N⋆' : 'N';
+  let zeroReported = false;
+  const shownLayers = breakdown.layers.slice(0, breakdown.lastActiveLayer + 1);
+  const omittedLayers = breakdown.layers.slice(breakdown.lastActiveLayer + 1);
+  const stage = getCurrentResultSemantics();
+  const evidenceBadge = cls => (cls === 'unclassified'
+    ? '<span class="layer-evidence layer-evidence--unclassified" title="No evidence class defined for this term">?</span>'
+    : `<span class="layer-evidence layer-evidence--${cls.toLowerCase()}" title="Evidence class">${cls}</span>`);
+
+  rows.innerHTML = shownLayers.map(layer => {
+    const termsHtml = layer.terms.length
+      ? layer.terms.map(term =>
+          // Symbol as math, value as text: a script-size value inside the math was unreadable.
+          `<span class="layer-term">\\(${term.latex}\\)<span class="layer-value">= ${fmtN(term.value)}</span>` +
+          evidenceBadge(term.evidenceClass) + `</span>`
+        ).join('')
+      : `<span class="layer-empty">${layer.id === 'stellar' && breakdown.perStar ? 'No star-count term: the result is a per-star yield.' : 'No active term.'}</span>`;
+
+    let factorText;
+    let barHtml = '';
+    if (!layer.terms.length) {
+      factorText = '×1';
+    } else if (layer.factor === 0) {
+      factorText = `×0 (${layer.zeroTerms.join(', ')} = 0)`;
+    } else if (layer.id === 'stellar') {
+      factorText = `×${fmtN(layer.factor)} (scale)`;
+    } else {
+      factorText = `×${fmtN(layer.factor)} · ${formatLayerOrders(layer.orders)}`;
+      const width = Math.min(100, (Math.abs(layer.orders) / maxAbsOrders) * 100);
+      const direction = layer.orders >= 0 ? 'up' : 'down';
+      barHtml = `<span class="layer-bar layer-bar--${direction}" style="width:${width.toFixed(1)}%"></span>`;
+    }
+
+    let cumulativeText = `${fmtN(layer.cumulative)}${unit}`;
+    if (layer.cumulative === 0) {
+      cumulativeText = zeroReported ? '0' : `${lhs} = 0`;
+      zeroReported = true;
+    }
+
+    return (
+      `<div class="layer-row${layer.terms.length ? '' : ' layer-row--empty'}">` +
+      `<div class="layer-name">${escapeHtml(layer.label)}</div>` +
+      `<div class="layer-terms">${termsHtml}</div>` +
+      `<div class="layer-factor">${escapeHtml(factorText)}<span class="layer-bar-track" aria-hidden="true">${barHtml}</span></div>` +
+      `<div class="layer-cumulative" title="Product after this layer">${escapeHtml(cumulativeText)}</div>` +
+      `</div>`
+    );
+  }).join('') + (stage.incompleteModel
+    ? `<p class="layer-breakdown-end layer-breakdown-warning">${escapeHtml(stage.shortDescription)}</p>`
+    : omittedLayers.length && breakdown.lastActiveLayer >= 0
+    ? `<p class="layer-breakdown-end">The active equation ends at “${escapeHtml(breakdown.layers[breakdown.lastActiveLayer].label)}”. ` +
+      `Not selected: ${escapeHtml(joinLabels(omittedLayers.map(layer => layer.label.toLowerCase())))}. ` +
+      `The result is ${escapeHtml(
+        (breakdown.perStar ? LAYER_END_DESCRIPTIONS.perStar : LAYER_END_DESCRIPTIONS.count)[breakdown.layers[breakdown.lastActiveLayer].id] ||
+        'the product of the terms above'
+      )}.</p>`
+    : '') + (breakdown.unclassifiedTerms.length
+    ? `<p class="layer-breakdown-end layer-breakdown-warning">Unclassified term${breakdown.unclassifiedTerms.length === 1 ? '' : 's'} ` +
+      `${escapeHtml(breakdown.unclassifiedTerms.join(', '))}: no content layer is defined, so ${breakdown.unclassifiedTerms.length === 1 ? 'it is' : 'they are'} not assigned to a scientific layer.</p>`
+    : '');
+
+  if (hypothetical) {
+    const hyp = breakdown.hypotheticalWithoutMsMp;
+    if (!hyp.neutralizedTerms.length) {
+      hypothetical.textContent = 'Hypothetical sensitivity analysis: no MS or MP term is active, so there is nothing to set to 1.';
+    } else {
+      const delta = hyp.ordersDelta !== null
+        ? ` (${formatLayerOrders(hyp.ordersDelta)} relative to the active equation)`
+        : '';
+      hypothetical.textContent =
+        `Hypothetical sensitivity analysis, not an empirical estimate and not an upper bound: ` +
+        `with every mechanism-supported (MS) and speculative (MP) term set to 1 ` +
+        `(${hyp.neutralizedTerms.join(', ')}), the product would be ${fmtN(hyp.value)}${unit}${delta}. ` +
+        `LC/LI terms also contain model choices.`;
+    }
+  }
+
+  section.hidden = false;
+  typesetMathInElement(rows);
+}
+
+window.renderResearchEquation = renderResearchEquation;
+
+function buildConsoleDetectionTrace(planetCount) {
+  if (typeof getDetectionApplicability === 'function' && !getDetectionApplicability().applicable) return null;
+  const N_planets = Math.max(0, Number(planetCount) || 0);
+  const estimate = computeDetectionEstimateForCount(N_planets);
+  if (!estimate) return null;
+  const T_gal_yr = 13.5e9;
+  const weighted3d = estimate.detection_geometry?.source === 'detection_radial_3d';
+  const area_fraction = estimate.is_external_reference || weighted3d ? null : estimate.horizon_fraction;
+  const geom_area = area_fraction === null || !estimate.detection_geometry
+    ? null
+    : estimate.detection_geometry.areaKpc2 * KPC_TO_LY * KPC_TO_LY;
   return {
-    branch: 'internal-area-fraction',
-    N_planets,
-    L,
-    f_tx,
+    ...estimate,
+    branch: estimate.is_external_reference ? 'external-range-gate' : weighted3d ? 'weighted-3d' : 'internal-exact-annulus',
     T_gal_yr,
-    d_horizon,
-    geom_area: geom.area,
-    area_det,
+    geom_area,
+    area_det: geom_area === null ? null : area_fraction * geom_area,
     area_fraction,
-    N_tx_total,
-    rho_2d,
-    N_within,
-    p_temporal,
-    N_det,
-    p_detect_pct: p_detect * 100,
-    lambda_det,
-    d_nearest_det,
-    is_external_reference: false,
-    earth_distance: null,
-    range_gate: null
+    p_temporal: estimate.p_temporal_pct / 100,
+    effective_arrival_factor_within_H: estimate.is_external_reference
+      ? estimate.p_temporal_pct / 100
+      : estimate.mean_arrival_probability_within_H,
+    range_gate: estimate.is_external_reference ? Number(estimate.H >= estimate.earth_distance) : null
   };
 }
 
@@ -974,60 +1619,24 @@ function renderCalculationConsole() {
     el.innerHTML =
       `<div class="calc-console-empty">` +
       `<strong>No calculation run yet.</strong><br>` +
-      `The starting preset only preloads the form values. ` +
-      `This console activates after you click <strong>Calculate</strong> or <strong>Monte Carlo</strong>.` +
+      `The starting reference values only preload the form. ` +
+      `This console activates after you click <strong>Calculate</strong>.` +
       `</div>`;
     return;
   }
 
   const baseInp = getInputs();
   const fullInp = applyAdvancedModules(baseInp);
-  const baseFactors = [
-    { key: 'N_GHZ', symbol: 'N_GHZ', latex: 'N_{\\mathrm{GHZ}}', label: 'Stars in GHZ' },
-    { key: 'f_sun_type', symbol: 'f_sun_type', latex: 'f_{\\odot}', label: 'Host-star fraction' },
-    { key: 'f_sun_age', symbol: 'f_sun_age', latex: 'f_{\\mathrm{age}}', label: 'Old-enough stars' },
-    { key: 'N_p_star', symbol: 'N_p_star', latex: 'N_p', label: 'Planets per star' },
-    { key: 'f_composition', symbol: 'f_composition', latex: 'f_{\\mathrm{rocky}}', label: 'Rocky fraction' },
-    { key: 'f_orbit', symbol: 'f_orbit', latex: 'f_{\\mathrm{HZ}}', label: 'Habitable-zone fraction' },
-    { key: 'f_stability', symbol: 'f_stability', latex: 'f_{\\mathrm{stab}}', label: 'Dynamical stability' },
-    { key: 'f_magnetosphere', symbol: 'f_magnetosphere', latex: 'f_B', label: 'Magnetosphere' },
-    { key: 'f_lunar_stability', symbol: 'f_lunar_stability', latex: 'f_{\\mathrm{moon}}', label: 'Lunar stability' },
-    { key: 'f_size', symbol: 'f_size', latex: 'f_{\\mathrm{size}}', label: 'Size suitability' },
-    { key: 'f_rotation', symbol: 'f_rotation', latex: 'f_{\\omega}', label: 'Rotation suitability' },
-    { key: 'f_tilt', symbol: 'f_tilt', latex: 'f_{\\varepsilon}', label: 'Obliquity suitability' },
-    { key: 'f_H2O', symbol: 'f_H2O', latex: 'f_{H_2O}', label: 'Surface water' },
-    { key: 'f_CHNOPS', symbol: 'f_CHNOPS', latex: 'f_{\\mathrm{CHNOPS}}', label: 'CHNOPS' },
-    { key: 'f_complex_life', symbol: 'f_complex_life', latex: 'f_{\\mathrm{life}}', label: 'Complex-life prior' },
-    { key: 'f_x', symbol: 'f_x', latex: 'f_x', label: 'Wildcard factor' }
-  ];
-  // In Bryson η⊕ direct mode the three occurrence factors collapse into a single direct term so
-  // the displayed equation matches the value computed by computePlanetsBase.
-  const consoleOccurrenceMode = getActiveOccurrenceMode();
-  const consoleEtaEarth = getActiveEtaEarthBryson();
-  if (consoleOccurrenceMode === 'eta_earth_direct') fullInp._eta_earth_bryson = consoleEtaEarth;
-  const displayFactors = consoleOccurrenceMode === 'eta_earth_direct'
-    ? baseFactors.reduce((acc, f) => {
-        if (f.key === 'N_p_star') {
-          acc.push({ key: '_eta_earth_bryson', symbol: 'eta_earth', latex: '\\eta_{\\oplus}', label: 'Bryson η⊕ direct occurrence' });
-        } else if (f.key === 'f_composition' || f.key === 'f_orbit') {
-          // replaced by the direct η⊕ occurrence term
-        } else {
-          acc.push(f);
-        }
-        return acc;
-      }, [])
-    : baseFactors;
-  const advancedFactors = [
-    { key: '_f_atm_ret', symbol: 'f_atm_ret', latex: 'f_{\\mathrm{atm}}', label: 'Atmospheric retention', enabled: ADV.enabled && ADV.modules.atmRet.enabled },
-    { key: '_f_longterm', symbol: 'f_longterm', latex: 'f_{\\mathrm{long}}', label: 'Long-term geodynamics', enabled: ADV.enabled && ADV.modules.longterm.enabled },
-    { key: '_f_xuv_quiet', symbol: 'f_xuv_quiet', latex: 'f_{\\mathrm{xuv}}', label: 'Space weather', enabled: ADV.enabled && ADV.modules.spaceWeather.enabled },
-    { key: '_f_uv', symbol: 'f_uv', latex: 'f_{\\mathrm{uv}}', label: 'Prebiotic UV', enabled: ADV.enabled && ADV.modules.prebioticUV.enabled },
-    { key: '_f_binary', symbol: 'f_binary', latex: 'f_{\\mathrm{bin}}', label: 'Binary filter', enabled: ADV.enabled && ADV.modules.binary.enabled },
-    { key: '_f_rad', symbol: 'f_rad', latex: 'f_{\\mathrm{rad}}', label: 'Radiation survival', enabled: ADV.enabled && ADV.modules.radiation.enabled }
-  ];
-  const activeAdvanced = advancedFactors.filter(f => f.enabled);
+  // The console uses the same resolved terms as the research equation and calculation.
+  // In particular, module replacements and split terms must not be reconstructed here.
+  const equationTerms = getActiveEquationTerms(fullInp);
+  const baseTerms = equationTerms.filter(term => term.stage === 'base');
+  const advancedTerms = equationTerms.filter(term => term.stage === 'advanced');
   const baseResult = computePlanetsBase(fullInp);
   const finalResult = computePlanetsAdvanced(fullInp);
+  const resultSemantics = typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics()
+    : { nounPlural: 'model outputs', objectPlural: 'model outputs', shortDescription: 'Current selected model output.', galaxyScoped: false };
   const basisCount = simulationCompleted ? mcMedianQ50 : finalResult;
   const detectionTrace = buildConsoleDetectionTrace(basisCount);
   const distanceScenario = buildDistanceScenario(
@@ -1046,15 +1655,13 @@ function renderCalculationConsole() {
   pushSection('Status');
   const astronomyPriorForConsole = getAstronomyPriorModel();
   pushLine(
-    `Scenario=${getScenarioExportLabel()} | Occurrence model=${astronomyPriorForConsole.shortLabel} | Advanced=${ADV.enabled ? 'on' : 'off'} | Basis=${simulationCompleted ? 'Monte Carlo q50 median' : 'deterministic preview'}`
+    `Research configuration=${getActiveResearchEquationState().enabledBaseCount} base filters | Occurrence model=${astronomyPriorForConsole.shortLabel} | Extended modules=${ADV.enabled ? 'active' : 'none'} | Basis=${simulationCompleted ? 'Monte Carlo q50 median' : 'deterministic preview'}`
   );
   const consoleOverlayActive = Array.isArray(astronomyPriorForConsole.overlay_fields);
   pushLine(
-    consoleOccurrenceMode === 'eta_earth_direct'
-      ? `Occurrence term: Bryson η⊕ direct occurrence = ${fmtConsoleValue(consoleEtaEarth)} (Bryson et al. 2021; replaces the factorized product N_p × f_rocky × f_HZ).`
-      : consoleOverlayActive
+    consoleOverlayActive
         ? `Occurrence term: pre/post rocky-HZ occurrence overlay = factorized N_p × f_rocky × f_HZ with overlaid f_rocky/f_HZ (scenario N_GHZ, f_sun_type, f_sun_age, and N_p_star preserved).`
-        : `Occurrence term: scenario factorized occurrence = N_p × f_rocky × f_HZ.`,
+        : `Occurrence term: reference factorized occurrence = N_p × f_rocky × f_HZ.`,
     'calc-console-muted'
   );
   const _effNGHZ = getEffectiveNGHZ();
@@ -1065,7 +1672,8 @@ function renderCalculationConsole() {
       ? `Simple: ${fmtConsoleValue(_effNGHZ.metadata && _effNGHZ.metadata.totalStars)} stars × ${_effNGHZ.metadata ? (_effNGHZ.metadata.ghzFrac * 100).toFixed(2) + '%' : '?'} = ${fmtConsoleValue(_effNGHZ.value)}`
       : `Manual (raw=${fmtConsoleValue(_effNGHZ.value)})`;
   pushLine(
-    `Galaxy=${galaxyName} | N_GHZ=${_ngHZSourceLabel} | Detection L=${fmtConsoleValue(Math.max(1, rawNumber('detection-L', 30000)))} yr | f_tx=${fmtConsoleValue(clamp01(rawNumber('detection-f_tx', 0.01)))}`
+    `Galaxy=${galaxyName} | N_GHZ=${_ngHZSourceLabel} | ` + (getDetectionInputError() ||
+      `Signal duration L=${fmtConsoleValue(rawNumber('detection-L'))} yr | assumed search reach H=${fmtConsoleValue(rawNumber('detection-H'))} ly | f_tx=${fmtConsoleValue(rawNumber('detection-f_tx'))}`)
   );
   pushLine(
     simulationCompleted
@@ -1077,13 +1685,13 @@ function renderCalculationConsole() {
 
   pushSection('Effective Equation');
   pushLine('Symbolic base model:', 'calc-console-muted');
-  pushFormula(buildLatexProductEquation('N_{\\mathrm{base}}', displayFactors.map(f => f.latex)));
-  if (activeAdvanced.length) {
+  pushFormula(buildLatexProductEquation('N_{\\mathrm{base}}', baseTerms.map(term => term.latex)));
+  if (advancedTerms.length) {
     pushLine('Final model after active advanced multipliers:', 'calc-console-muted');
     pushFormula(
       buildLatexProductEquation(
         'N_{\\mathrm{final}}',
-        displayFactors.map(f => f.latex).concat(activeAdvanced.map(f => f.latex))
+        equationTerms.map(term => term.latex)
       ),
       'Base terms already include any advanced replacements such as radial GHZ, host-channel aggregation, radius-valley composition, or spin/obliquity rewrites.'
     );
@@ -1091,16 +1699,16 @@ function renderCalculationConsole() {
     pushLine('N_final = N_base because no extra advanced multipliers are active right now.', 'calc-console-muted');
   }
 
-  const changedFactors = baseFactors.filter(function(entry) {
-    const key = entry.key;
+  const changedFactors = RESEARCH_FILTER_DEFINITIONS.filter(function(entry) {
+    const key = entry.id;
     return Math.abs((fullInp[key] ?? 0) - (baseInp[key] ?? 0)) > 1e-12;
   });
 
   if (changedFactors.length) {
     pushSection('Resolved Replacements');
     changedFactors.forEach(function(entry) {
-      const key = entry.key;
-      pushLine(`${entry.symbol} (${entry.label}): ${fmtConsoleValue(baseInp[key])} -> ${fmtConsoleValue(fullInp[key])}`);
+      const key = entry.id;
+      pushLine(`${key} (${entry.label}): ${fmtConsoleValue(baseInp[key])} -> ${fmtConsoleValue(fullInp[key])}`);
     });
   }
 
@@ -1127,13 +1735,11 @@ function renderCalculationConsole() {
   if (ADV.enabled && ADV.modules.hostChannels.enabled) {
     hasDerivedDefinitions = true;
     const host = computeHostChannels(ADV.modules.spinObliquity.enabled);
-    const { fG, fK, fM } = getHostChannelFractions();
-    const mLock = ADV.modules.spinObliquity.enabled ? 1 : pf('adv_w_M_lock');
-    pushLine('Host-channel aggregation replaces f_sun_type:', 'calc-console-muted');
+    pushLine('Host-channel aggregation replaces f_sun_type (lock weight = 1 for G and K):', 'calc-console-muted');
     pushFormula(
       [
-        'f_{\\odot} &= (f_G \\cdot w_{G,\\mathrm{HZ}} \\cdot w_{G,\\mathrm{act}}) + (f_K \\cdot w_{K,\\mathrm{HZ}} \\cdot w_{K,\\mathrm{act}}) + (f_M \\cdot w_{M,\\mathrm{HZ}} \\cdot w_{M,\\mathrm{act}} \\cdot w_{M,\\mathrm{lock}})',
-        `&= (${fmtLatexNumber(fG)} \\cdot ${fmtLatexNumber(pf('adv_w_G_hz'))} \\cdot ${fmtLatexNumber(pf('adv_w_G_act'))}) + (${fmtLatexNumber(fK)} \\cdot ${fmtLatexNumber(pf('adv_w_K_hz'))} \\cdot ${fmtLatexNumber(pf('adv_w_K_act'))}) + (${fmtLatexNumber(fM)} \\cdot ${fmtLatexNumber(pf('adv_w_M_hz'))} \\cdot ${fmtLatexNumber(pf('adv_w_M_act'))} \\cdot ${fmtLatexNumber(mLock)})`,
+        'h_i &= f_i \\cdot \\operatorname{clamp}_{[0,1]}(w_{i,\\mathrm{HZ}} \\cdot w_{i,\\mathrm{act}} \\cdot w_{i,\\mathrm{lock}})',
+        'f_{\\odot} &= h_G + h_K + h_M',
         `&= ${fmtLatexNumber(host.G)} + ${fmtLatexNumber(host.K)} + ${fmtLatexNumber(host.M)} = ${fmtLatexNumber(host.total)}`
       ],
       ADV.modules.spinObliquity.enabled
@@ -1142,7 +1748,16 @@ function renderCalculationConsole() {
     );
   }
 
-  if (ADV.enabled && ADV.modules.atmRet.enabled) {
+  const conditional = getConditionalPhysicsSnapshot();
+  for (const [key, branch] of Object.entries(conditional)) {
+    if (!branch.active) continue;
+    hasDerivedDefinitions = true;
+    const label = key === 'tilt' ? 'Tilt by stabilizer status' : 'Atmospheric retention by magnetic field status';
+    pushLine(label + ' (fixed branch assumptions): ' + fmtConsoleValue(branch.weight) + ' × ' +
+      fmtConsoleValue(branch.withValue) + ' + (1 − ' + fmtConsoleValue(branch.weight) + ') × ' +
+      fmtConsoleValue(branch.withoutValue) + ' = ' + fmtConsoleValue(branch.effective), 'calc-console-muted');
+  }
+  if (ADV.enabled && ADV.modules.atmRet.enabled && !conditional.atmosphere.active) {
     hasDerivedDefinitions = true;
     pushLine('Atmospheric-retention multiplier:', 'calc-console-muted');
     pushFormula([
@@ -1180,34 +1795,29 @@ function renderCalculationConsole() {
 
   if (ADV.enabled && ADV.modules.spinObliquity.enabled) {
     hasDerivedDefinitions = true;
-    const moonBase = clamp01(baseInp.f_lunar_stability || 0);
-    const moonBoost = Math.max(1, pf('adv_moon_boost'));
-    let fSpin = clamp01(pf('adv_f_spin_G'));
-    let spinNote = `f_spin = ${fmtConsoleValue(fSpin)}`;
-
-    if (ADV.modules.hostChannels.enabled) {
-      const { fG, fK, fM } = getHostChannelFractions();
-      const denom = Math.max(1e-12, fG + fK + fM);
-      fSpin =
-        (fG * clamp01(pf('adv_f_spin_G')) +
-          fK * clamp01(pf('adv_f_spin_K')) +
-          fM * clamp01(pf('adv_f_spin_M'))) /
-        denom;
-      spinNote =
-        `Weighted spin prior: (${fmtConsoleValue(fG)} x ${fmtConsoleValue(pf('adv_f_spin_G'))} + ` +
-        `${fmtConsoleValue(fK)} x ${fmtConsoleValue(pf('adv_f_spin_K'))} + ` +
-        `${fmtConsoleValue(fM)} x ${fmtConsoleValue(pf('adv_f_spin_M'))}) / ${fmtConsoleValue(denom)} = ${fmtConsoleValue(fSpin)}`;
+    const channels = ADV.modules.hostChannels.enabled ? computeHostChannels(true) : null;
+    const spin = computeSpinSurvival(channels, baseInp.f_lunar_stability);
+    const lines = [
+      `B &= 1 + (b_{\\mathrm{moon}} - 1) \\cdot ${fmtLatexNumber(spin.moon)} = ${fmtLatexNumber(spin.boost)}`,
+      's_i &= \\operatorname{clamp}_{[0,1]}(f_{\\mathrm{spin},i} \\cdot B)'
+    ];
+    let spinNote = 'G-channel spin prior only.';
+    if (channels && channels.total > 0) {
+      const terms = ['G', 'K', 'M'].map(i => `${fmtLatexNumber(channels[i])} \\cdot ${fmtLatexNumber(spin[i])}`);
+      lines.push(
+        'f_{\\varepsilon} &= (h_G s_G + h_K s_K + h_M s_M) / f_{\\odot}',
+        `&= (${terms.join(' + ')}) / ${fmtLatexNumber(channels.total)}`
+      );
+      spinNote = 'Spin survival is conditional on the G/K/M hosts left after the host filters.';
+    } else if (channels) {
+      lines.push('f_{\\varepsilon} &= 0');
+      spinNote = 'No surviving host channels; the joint contribution is zero.';
+    } else {
+      lines.push('f_{\\varepsilon} &= s_G');
     }
-
+    lines.push(`&= ${fmtLatexNumber(spin.conditional)},\\quad f_{\\omega} = 1,\\quad f_{\\mathrm{moon}} = 1`);
     pushLine('Spin/obliquity rewrites the rotation stack:', 'calc-console-muted');
-    pushFormula(
-      [
-        'f_{\\varepsilon} &= \\operatorname{clamp}_{[0,1]}\\left(f_{\\mathrm{spin}} \\cdot (1 + (b_{\\mathrm{moon}} - 1) \\cdot f_{\\mathrm{moon,base}})\\right)',
-        `&= \\operatorname{clamp}_{[0,1]}\\left(${fmtLatexNumber(fSpin)} \\cdot (1 + (${fmtLatexNumber(moonBoost)} - 1) \\cdot ${fmtLatexNumber(moonBase)})\\right)`,
-        `&= ${fmtLatexNumber(fullInp.f_tilt)},\\quad f_{\\omega} = 1,\\quad f_{\\mathrm{moon}} = 1`
-      ],
-      spinNote
-    );
+    pushFormula(lines, spinNote);
   }
 
   if (ADV.enabled && ADV.modules.radiusValley.enabled) {
@@ -1222,14 +1832,20 @@ function renderCalculationConsole() {
   if (ADV.enabled && ADV.modules.radialGHZ.enabled) {
     hasDerivedDefinitions = true;
     const ghz = computeRadialGHZDetails();
+    const densityProfile = getActiveGalacticDensityProfile();
     pushLine('Radial GHZ integration replaces the raw N_GHZ input:', 'calc-console-muted');
+    if (densityProfile) pushLine(`Applied density: ${densityProfile.label}. User N_total normalizes the 3–20 kpc disk; R_d is not used. ${densityProfile.transferAssumption}`, 'calc-console-muted');
     pushFormula(
       [
-        'N_{\\mathrm{GHZ}} &= \\operatorname{radialGHZ}(N_{\\mathrm{tot}}, R_d, R_{\\mathrm{in}}, R_{\\mathrm{out}}, [\\mathrm{Fe/H}]_{\\min}, n_{\\mathrm{bins}})',
-        `&= \\operatorname{radialGHZ}(${fmtLatexNumber(ghz.N_total)}, ${fmtLatexNumber(pf('adv_scale_length'))}, ${fmtLatexNumber(ghz.innerKpc)}, ${fmtLatexNumber(ghz.outerKpc)}, ${fmtLatexNumber(pf('adv_met_thresh'))}, ${fmtLatexNumber(Math.max(20, Math.floor(pf('adv_radial_bins'))))})`,
-        `&= ${fmtLatexNumber(ghz.N_GHZ)}`
+        densityProfile
+          ? 'N_{\\mathrm{GHZ}} &= N_{\\mathrm{tot}}\\,\\frac{\\int_{R_{\\mathrm{in}}}^{R_{\\mathrm{out}}}2\\pi R\\,q_{\\mathrm{source}}(R)\\,w_{\\mathrm{met}}(R)\\,w_{\\mathrm{SN}}(R)\\,dR}{\\int_{3}^{20}2\\pi R\\,q_{\\mathrm{source}}(R)\\,dR}'
+          : 'N_{\\mathrm{GHZ}} &= \\operatorname{radialGHZ}(N_{\\mathrm{tot}}, R_d, R_{\\mathrm{in}}, R_{\\mathrm{out}}, [\\mathrm{Fe/H}]_{\\min}, n_{\\mathrm{bins}})',
+        densityProfile ? `N_{\\mathrm{tot}} &= ${fmtLatexNumber(ghz.N_total)}\\quad (3\\text{–}20\\,\\mathrm{kpc})`
+          : `&= \\operatorname{radialGHZ}(${fmtLatexNumber(ghz.N_total)}, ${fmtLatexNumber(pf('adv_scale_length'))}, ${fmtLatexNumber(ghz.innerKpc)}, ${fmtLatexNumber(ghz.outerKpc)}, ${fmtLatexNumber(pf('adv_met_thresh'))}, ${fmtLatexNumber(Math.max(20, Math.floor(pf('adv_radial_bins'))))})`,
+        `&= ${fmtLatexNumber(ghz.N_GHZ)}`,
+        `&\\approx \\underbrace{${fmtLatexNumber(ghz.N_geometric)}}_{\\text{geometric}} \\times \\underbrace{${formatRadialGHZFactor(ghz.metallicityFactor)}}_{\\text{metallicity}} \\times \\underbrace{${formatRadialGHZFactor(ghz.snSurvivalFactor)}}_{\\text{SN survival}}`
       ],
-      'This is the simplified radial integration currently implemented in the calculator.'
+      `Simplified radial integration. Geometric: all modelled disk stars at ${ghz.innerKpc}–${ghz.outerKpc} kpc on a disk of ${fmtConsoleValue(ghz.N_total)} stars over ${densityProfile ? 3 : 0}–${ghz.supportKpc} kpc, before any host-star selection. The metallicity weight and the supernova-survival weight (given the metallicity weight) are heuristic model weights, so N_GHZ is a weighted count.`
     );
   }
 
@@ -1278,19 +1894,17 @@ function renderCalculationConsole() {
   pushFormula(
     buildLatexProductEquation(
       'N_{\\mathrm{base}}',
-      displayFactors.map(entry => fmtLatexNumber(fullInp[entry.key]))
+      baseTerms.map(term => fmtLatexNumber(term.value))
     ).concat([`&= ${fmtLatexNumber(baseResult)}`]),
-    consoleOccurrenceMode === 'eta_earth_direct'
-      ? `= ${fmtConsoleValue(baseResult)} ; direct η⊕ occurrence = ${fmtConsoleValue(consoleEtaEarth)} replaces N_p × f_rocky × f_HZ`
-      : `= ${fmtConsoleValue(baseResult)}`
+    `= ${fmtConsoleValue(baseResult)}`
   );
-  if (activeAdvanced.length) {
+  if (advancedTerms.length) {
     pushLine('Advanced stage:', 'calc-console-muted');
     pushFormula(
       buildLatexProductEquation(
         'N_{\\mathrm{final}}',
         [fmtLatexNumber(baseResult)].concat(
-          activeAdvanced.map(entry => fmtLatexNumber(fullInp[entry.key] ?? 1))
+          advancedTerms.map(term => fmtLatexNumber(term.value))
         )
       ).concat([`&= ${fmtLatexNumber(finalResult)}`]),
       `= ${fmtConsoleValue(finalResult)}`
@@ -1298,12 +1912,16 @@ function renderCalculationConsole() {
   } else {
     pushLine(`N_final = ${fmtConsoleValue(finalResult)}`, 'calc-console-accent');
   }
-  pushLine(`Deterministic output = <strong>${fmtConsoleValue(finalResult)}</strong> modelled Earth-like candidates`, 'calc-console-accent');
+  pushLine(
+    `Deterministic output = <strong>${fmtConsoleValue(finalResult)}</strong> ${resultSemantics.nounPlural}${resultSemantics.galaxyScoped ? ' in ' + galaxyName : ''}`,
+    'calc-console-accent'
+  );
+  pushLine(`Result meaning: ${resultSemantics.shortDescription}`, 'calc-console-muted');
 
   pushSection('Detection Trace');
   if (detectionTrace) {
     pushLine(
-      `Current planet basis = ${simulationCompleted ? 'Monte Carlo q50 median' : 'deterministic preview'} = ${fmtConsoleValue(detectionTrace.N_planets)}`,
+      `Current count basis = ${simulationCompleted ? 'Monte Carlo q50 median' : 'deterministic preview'} ${resultSemantics.objectPlural || resultSemantics.nounPlural} = ${fmtConsoleValue(detectionTrace.N_planets)}`,
       'calc-console-muted'
     );
     pushFormula([
@@ -1314,55 +1932,74 @@ function renderCalculationConsole() {
     if (detectionTrace.is_external_reference) {
       pushFormula(
         [
-          'g_{\\mathrm{range}} &= \\begin{cases}1, & L \\geq d_{\\oplus} \\\\ 0, & L < d_{\\oplus}\\end{cases}',
+          'g_{\\mathrm{range}} &= \\begin{cases}1, & H \\geq d_{\\oplus} \\\\ 0, & H < d_{\\oplus}\\end{cases}',
           `&= ${fmtLatexNumber(detectionTrace.range_gate)}`,
           'N_{\\mathrm{within}} &= N_{\\mathrm{tx}} \\cdot g_{\\mathrm{range}}',
           `&= ${fmtLatexNumber(detectionTrace.N_tx_total)} \\cdot ${fmtLatexNumber(detectionTrace.range_gate)} = ${fmtLatexNumber(detectionTrace.N_within)}`,
-          '\\hat N_{\\mathrm{det}} &= N_{\\mathrm{within}} \\cdot \\frac{L}{T_{\\mathrm{gal}}}',
-          `&= ${fmtLatexNumber(detectionTrace.N_within)} \\cdot \\frac{${fmtLatexNumber(detectionTrace.L)}}{${fmtLatexNumber(detectionTrace.T_gal_yr)}}`,
+          '\\hat N_{\\mathrm{det}} &= N_{\\mathrm{within}} \\cdot p_{\\mathrm{arrive}}(d_{\\oplus})',
+          `&= ${fmtLatexNumber(detectionTrace.N_within)} \\cdot ${fmtLatexNumber(detectionTrace.effective_arrival_factor_within_H)}`,
           `&= ${fmtLatexNumber(detectionTrace.N_det)}`
         ],
-        `external range-gate branch; d_Earth = ${fmtConsoleValue(detectionTrace.earth_distance)} ly ; d_horizon = ${fmtConsoleValue(detectionTrace.d_horizon)} ly ; P(>=1) = ${fmtPct(detectionTrace.p_detect_pct)}`
+        `External model: independently assumed H = ${fmtConsoleValue(detectionTrace.H)} ly; Earth-reference distance = ${fmtConsoleValue(detectionTrace.earth_distance)} ly; reach gate = ${detectionTrace.range_gate}; conditional P(at least one signal arriving now) = ${fmtPct(detectionTrace.p_detect_pct)}.`
       );
+    } else if (detectionTrace.branch === 'weighted-3d') {
+      pushFormula([
+        '\\hat N_{\\mathrm{det}} &= N_{\\mathrm{tx}} \\int_{0}^{H}p_{\\mathrm{arrive}}(d)\\,dF_{3D}(d)',
+        `&= ${fmtLatexNumber(detectionTrace.N_tx_total)} \\cdot ${fmtLatexNumber(detectionTrace.arriving_share_within_reach)} = ${fmtLatexNumber(detectionTrace.N_det)}`
+      ], `Weighted 3D disk: F(H) = ${fmtPct(detectionTrace.horizon_fraction * 100)}. Spatial parameters are fixed at central values for signal probabilities.`);
     } else {
       pushFormula(
         [
-          '\\hat N_{\\mathrm{det}} &= \\left(N_{\\mathrm{tx}} \\cdot \\frac{A_{\\mathrm{horizon}}}{A_{\\mathrm{GHZ}}}\\right) \\cdot \\frac{L}{T_{\\mathrm{gal}}}',
-          `&= \\left(${fmtLatexNumber(detectionTrace.N_tx_total)} \\cdot \\frac{${fmtLatexNumber(detectionTrace.area_det)}}{${fmtLatexNumber(detectionTrace.geom_area)}}\\right) \\cdot \\frac{${fmtLatexNumber(detectionTrace.L)}}{${fmtLatexNumber(detectionTrace.T_gal_yr)}}`,
+          '\\hat N_{\\mathrm{det}} &= \\frac{N_{\\mathrm{tx}}}{|A_{\\mathrm{GHZ}}|}\\int_{A_{\\mathrm{GHZ}}\\cap B_{\\oplus}(H)}p_{\\mathrm{arrive}}(d)\\,dA',
+          detectionTrace.effective_arrival_factor_within_H === null
+            ? '&= 0 \\quad (|A_{\\mathrm{GHZ}}\\cap B_{\\oplus}(H)|=0)'
+            : `&= \\left(${fmtLatexNumber(detectionTrace.N_tx_total)} \\cdot \\frac{${fmtLatexNumber(detectionTrace.area_det)}}{${fmtLatexNumber(detectionTrace.geom_area)}}\\right) \\cdot ${fmtLatexNumber(detectionTrace.effective_arrival_factor_within_H)}`,
           `&= ${fmtLatexNumber(detectionTrace.N_det)}`
         ],
-        `d_horizon = ${fmtConsoleValue(detectionTrace.d_horizon)} ly ; rho_2d = ${fmtConsoleValue(detectionTrace.rho_2d)} ly^-2 ; P(>=1) = ${fmtPct(detectionTrace.p_detect_pct)}`
+        `Exact observer-centred annulus intersection: R0 = ${detectionTrace.detection_geometry.observerKpc.toFixed(1)} kpc, GHZ ${detectionTrace.detection_geometry.innerKpc.toFixed(2)}–${detectionTrace.detection_geometry.outerKpc.toFixed(2)} kpc; independently assumed H = ${fmtConsoleValue(detectionTrace.H)} ly; covered fraction = ${fmtPct(detectionTrace.area_fraction * 100)}; conditional P(at least one signal arriving now) = ${fmtPct(detectionTrace.p_detect_pct)}. Uniform emission start times and search reach are model assumptions.`
       );
+      if (detectionTrace.effective_arrival_factor_within_H === null) {
+        pushLine('No GHZ area lies inside H; the average arrival factor within reach is undefined.', 'calc-console-muted');
+      }
     }
-    if (!detectionTrace.is_external_reference && Number.isFinite(detectionTrace.d_nearest_det)) {
+    if (!detectionTrace.is_external_reference && Number.isFinite(detectionTrace.d_nearest_arriving)) {
       pushFormula(
         [
-          '\\bar d_{\\mathrm{det}} &= \\frac{\\Gamma(1 + 1/2)}{(\\rho_{\\mathrm{det}} \\pi)^{1/2}}',
-          `&= \\frac{\\Gamma(3/2)}{(${fmtLatexNumber(detectionTrace.lambda_det)} \\cdot \\pi)^{1/2}}`,
-          `&= ${fmtLatexNumber(detectionTrace.d_nearest_det)}\\,\\text{ly}`
+          `\\mu_{\\mathrm{arrive}} &= N_{\\mathrm{tx}} \\int_{0}^{D_{\\max}}p_{\\mathrm{arrive}}(d)\\,dF(d) = ${fmtLatexNumber(detectionTrace.mu_arriving)}`,
+          '\\Lambda_{\\mathrm{arrive}}(r) &= N_{\\mathrm{tx}} \\int_0^r p_{\\mathrm{arrive}}(d)\\,dF(d)',
+          '\\bar d_{\\mathrm{arrive}} &= E[D\\mid N_{\\mathrm{arrive}}\\ge 1] = \\frac{\\int_0^{D_{\\max}}(e^{-\\Lambda_{\\mathrm{arrive}}(r)}-e^{-\\mu_{\\mathrm{arrive}}})dr}{1-e^{-\\mu_{\\mathrm{arrive}}}}',
+          `&= ${fmtLatexNumber(detectionTrace.d_nearest_arriving)}\\,\\text{ly}`
         ],
-        detectionTrace.d_nearest_det > detectionTrace.d_horizon
-          ? `The equivalent Poisson nearest-detectable distance scale exceeds the current detection horizon of ${fmtConsoleValue(detectionTrace.d_horizon)} ly; it is not a literal currently reachable source.`
-          : `Nearest-detectable transmitter distance scale within the current detection horizon of ${fmtConsoleValue(detectionTrace.d_horizon)} ly.`
+        detectionTrace.d_nearest_arriving > detectionTrace.d_horizon
+          ? `Conditional mean distance to the nearest source whose signal arrives now anywhere on the finite detection annulus, given that at least one such source exists (P = ${fmtExistencePct(detectionTrace.p_arriving_exists, true)}). The mean exceeds assumed H reach ${fmtConsoleValue(detectionTrace.d_horizon)} ly and is not a located source.`
+          : `Conditional mean distance to the nearest source whose signal arrives now anywhere on the finite detection annulus, given that at least one such source exists (P = ${fmtExistencePct(detectionTrace.p_arriving_exists, true)}). The mean is within assumed H reach ${fmtConsoleValue(detectionTrace.d_horizon)} ly, but it is not a located source.`
       );
       if (detectionTrace.N_det < 1) {
         pushLine(
-          'Sub-Poisson regime: fewer than one active detectable transmitter is expected on average inside the current detection horizon. Non-detection is therefore the statistically dominant outcome, although the Poisson probability is not zero.',
+          `Mean below one: the expected count in the assumed scenario window is below one. P(0) = ${fmtPct(Math.exp(-detectionTrace.N_det) * 100)}; P(at least one) can still exceed 50% when the mean exceeds ln 2.`,
           'calc-console-muted'
         );
       }
     } else if (detectionTrace.is_external_reference) {
       pushLine(
-        'External-galaxy SETI trace uses an Earth-reference range gate, not an internal GHZ nearest-neighbour density.',
+        'External-galaxy SETI trace uses an Earth-reference H gate, not an internal GHZ nearest-source density.',
         'calc-console-muted'
       );
     }
   } else {
-    pushLine('Detection trace is unavailable because the current planet count or GHZ geometry collapses to zero.', 'calc-console-muted');
+    const applicability = typeof getDetectionApplicability === 'function' ? getDetectionApplicability() : { applicable: true };
+    pushLine(
+      applicability.applicable
+        ? 'Detection trace is unavailable because the current planet count or GHZ geometry collapses to zero.'
+        : applicability.reason,
+      'calc-console-muted'
+    );
   }
 
   pushSection('Distance Trace');
-  if (distanceScenario.kind === 'geometric' && distanceScenario.metrics) {
+  if (distanceScenario.kind === 'not-applicable') {
+    pushLine(distanceScenario.reason, 'calc-console-muted');
+  } else if (distanceScenario.kind === 'geometric' && distanceScenario.metrics) {
     pushLine(
       `Current distance basis = ${simulationCompleted ? ((lastMonteCarloDisplayConfig && lastMonteCarloDisplayConfig.distanceBasisLabel) || 'Monte Carlo q50 count basis') : 'deterministic preview'} = ${fmtConsoleValue(basisCount)}`,
       'calc-console-muted'
@@ -1372,16 +2009,15 @@ function renderCalculationConsole() {
       pushFormula(
         [
           '\\Lambda(r) &= \\int_{B(r)} \\lambda(R)\\,dA',
-          '\\bar d_{\\mathrm{radial}} &= \\int_0^\\infty \\exp[-\\Lambda(r)]\\,dr',
+          '\\bar d_{\\mathrm{radial}} &= E[D \\mid N \\ge 1] = \\frac{\\int_0^{D_{\\max}} \\left(e^{-\\Lambda(r)} - e^{-\\mu}\\right) dr}{1 - e^{-\\mu}},\\quad D_{\\max} = R_\\odot + R_{\\mathrm{out}}',
           `&= ${fmtLatexNumber(model.distance)}\\,\\text{ly}`
         ],
-        `${model.modelLabel} (R_sun=${model.rSunKpc.toFixed(1)} kpc, GHZ=${model.innerKpc.toFixed(1)}-${model.outerKpc.toFixed(1)} kpc)`
+        `${model.modelLabel} (R_sun=${model.rSunKpc.toFixed(1)} kpc, GHZ=${model.innerKpc.toFixed(1)}-${model.outerKpc.toFixed(1)} kpc). Mean distance given at least one candidate: mu = ${fmtConsoleValue(basisCount)} candidates, P(N >= 1) = 1 - exp(-mu) = ${fmtExistencePct(model.pAtLeastOne, true)}.`
       );
     }
     [distanceScenario.metrics.model2d, distanceScenario.metrics.model3dDisk, distanceScenario.metrics.model3dSphere]
       .filter(Boolean)
       .forEach(function(model) {
-        const is2d = model.densityUnits.indexOf('-2') !== -1;
         const geomLatex =
           model.geometryLabel === 'A_GHZ'
             ? 'A_{\\mathrm{GHZ}}'
@@ -1396,13 +2032,12 @@ function renderCalculationConsole() {
               : '\\bar d_{3\\mathrm{D,shell}}';
         pushFormula(
           [
-            `\\lambda &= \\frac{N}{${geomLatex}} = \\frac{${fmtLatexNumber(basisCount)}}{${fmtLatexNumber(model.geometryValue)}} = ${fmtLatexNumber(model.densityValue)}`,
-            is2d
-              ? `${distLatex} &= \\frac{\\Gamma(1 + 1/2)}{(\\lambda \\pi)^{1/2}}`
-              : `${distLatex} &= \\frac{\\Gamma(1 + 1/3)}{(\\lambda 4\\pi/3)^{1/3}}`,
+            `\\lambda_m &= \\frac{\\mu}{${geomLatex}} = \\frac{${fmtLatexNumber(basisCount)}}{${fmtLatexNumber(model.geometryValue)}} = ${fmtLatexNumber(model.densityValue)}`,
+            '\\Lambda_m(r) &= \\mu\\,|B_m(r)\\cap S_m|/|S_m|',
+            `${distLatex} &= E[D_m\\mid N\\ge 1] = \\frac{\\int_0^{D_{\\max,m}}\\left(e^{-\\Lambda_m(r)}-e^{-\\mu}\\right)dr}{1-e^{-\\mu}}`,
             `&= ${fmtLatexNumber(model.distance)}\\,\\text{ly}`
           ],
-          `${model.modelLabel}`
+          `${model.modelLabel}: S_m is the finite comparison region; B_m(r) is an observer-centred circle (2D) or ball (3D). The same R0=${model.rSunKpc.toFixed(1)} kpc and ${model.innerKpc.toFixed(1)}–${model.outerKpc.toFixed(1)} kpc boundaries are used in every internal distance model. P(N >= 1) = ${fmtExistencePct(model.pAtLeastOne, true)}.`
         );
       });
   } else if (distanceScenario.kind === 'sparse') {
@@ -1423,8 +2058,8 @@ function renderCalculationConsole() {
     if (monteCarloIntervalComparison && monteCarloIntervalComparison.warning) {
       pushLine(monteCarloIntervalComparison.warning, 'calc-console-warn');
     }
-    if (distanceCalculated) {
-      const radialMetric = fermiContexts.mc && fermiContexts.mc.distLy ? fermiContexts.mc.distLy : null;
+    if (distanceCalculated && getDistanceApplicability().applicable) {
+      const radialMetric = distanceRadial;
       pushLine(`Distance models: radial=${Number.isFinite(radialMetric) ? fmtConsoleValue(radialMetric) + ' ly' : 'off/Infinity'} | 2D=${Number.isFinite(distance2D) ? fmtConsoleValue(distance2D) + ' ly' : 'off/Infinity'} | 3D disk=${Number.isFinite(distance3DDisk) ? fmtConsoleValue(distance3DDisk) + ' ly' : 'off/Infinity'} | 3D shell=${Number.isFinite(distance3DSphere) ? fmtConsoleValue(distance3DSphere) + ' ly' : 'off/Infinity'}`);
     }
   } else {
@@ -1483,7 +2118,7 @@ function renderActiveMonteCarloConfig(cfg = lastMonteCarloDisplayConfig) {
     row('Correlation model', cfg.correlationLabel),
     row('Seed', seedLine),
     row('Iterations', cfg.iterationCountLabel),
-    row('Robust envelope', cfg.robustEnvelopeLabel),
+    row('Two endpoint scenarios — not bounds', cfg.robustEnvelopeLabel),
     row('Interval type', `q2.5–q97.5 ${cfg.intervalInterpretationLabel}`)
   ].join('');
   details.style.display = 'block';
@@ -1518,9 +2153,9 @@ function renderSimulationMethodSummary() {
       : [];
     envelopeLine.style.display = 'block';
     envelopeLine.innerHTML =
-      `<span class="result-label">ROBUST ENVELOPE /</span> ` +
-      `[${fmtN(simulationEnvelope.low)}, ${fmtN(simulationEnvelope.high)}] ` +
-      `<span style="font-size:10px;color:var(--text-dim)">(sampled-parameter min/max bounds check${fixedAdvanced.length ? '; fixed active controls: ' + fixedAdvanced.join(', ') : ''})</span>`;
+      `<span class="result-label">Two endpoint scenarios — not bounds /</span> ` +
+      `All lower inputs: ${fmtN(simulationEnvelope.allLower)} · All upper inputs: ${fmtN(simulationEnvelope.allUpper)} ` +
+      `<span style="font-size:10px;color:var(--text-dim)">(interior values may lie outside these results${fixedAdvanced.length ? '; fixed active controls: ' + fixedAdvanced.join(', ') : ''})</span>`;
   } else {
     envelopeLine.textContent = '';
     envelopeLine.style.display = 'none';
@@ -1588,6 +2223,13 @@ function resetSimulationProfileForPreset() {
   if (byId('correlation-model')) byId('correlation-model').value = profile.correlation;
   if (byId('robust-bounds')) byId('robust-bounds').checked = profile.robustBounds;
   if (byId('mc-basis-mode')) byId('mc-basis-mode').value = profile.mcMode || 'auto';
+  // Research sampling options belong to the previous model. In particular,
+  // radial-only sampling must not survive the removal of its integrator.
+  document.querySelectorAll?.('[data-statistics-control]').forEach(el => {
+    if (el.type === 'checkbox') el.checked = el.defaultChecked;
+    else if (el.type === 'select-one') el.value = (Array.from(el.options).find(o => o.defaultSelected) || el.options[0]).value;
+    else el.value = el.defaultValue;
+  });
   clampSamplingUncertaintyInput();
 }
 
@@ -1633,13 +2275,6 @@ function captureGalaxySettingsBaseline() {
     model3dDisk: !!((byId('model-3d-disk') || {}).checked),
     model3dSphere: !!((byId('model-3d-sphere') || {}).checked)
   };
-}
-
-function applyGalaxyPresetSelection() {
-  // Named presets removed; Galaxy X is the only scaling mode.
-  galaxyName = 'Custom Galaxy X';
-  if (byId('galaxy-preset')) byId('galaxy-preset').value = 'custom';
-  return GALAXY_PRESET_MAP.custom;
 }
 
 function applyGalaxyScalingModeUI(mode) {
@@ -1696,6 +2331,9 @@ function resetGalaxySettingsForPresetSwitch() {
   if (totalStars) totalStars.value = String(MW_TOTAL_STARS);
   const ghzFraction = byId('galaxy-ghz-fraction');
   if (ghzFraction) ghzFraction.value = String(MW_DEFAULT_GHZ_FRACTION);
+  const observerRadius = byId('distance-observer-R');
+  if (observerRadius) observerRadius.value = DEFAULT_OBSERVER_RADIUS_KPC.toFixed(1);
+  refreshRadialDistanceGeometryUi();
 }
 
 const ADVANCED_DEFAULT_CONTROL_IDS = [
@@ -1736,20 +2374,16 @@ function captureAdvancedControlDefaults() {
 
 function resetAdvancedStateToDefaults() {
   if (!advancedControlDefaults) captureAdvancedControlDefaults();
+  resetGalacticDataSourceSelection();
 
   ADV.enabled = false;
   Object.keys(ADV.modules).forEach(key => {
     ADV.modules[key].enabled = false;
-    const toggle = byId('toggle-' + key);
-    const body = byId('body-' + key);
-    if (toggle) toggle.classList.toggle('enabled', false);
-    if (body) body.style.display = 'none';
+    syncAdvancedModuleCardUi(key);
   });
 
-  const master = byId('adv-master-toggle');
-  if (master) master.classList.toggle('enabled', false);
   const options = byId('adv-options');
-  if (options) options.style.display = 'none';
+  if (options) options.style.display = 'block';
 
   Object.entries(advancedControlDefaults || {}).forEach(([id, state]) => {
     const el = byId(id);
@@ -1759,6 +2393,7 @@ function resetAdvancedStateToDefaults() {
   });
 
   refreshAdvancedInlineNotes();
+  renderResearchEquation();
 }
 
 function areAdvancedControlsAtDefaults() {
@@ -1772,15 +2407,13 @@ function areAdvancedControlsAtDefaults() {
 }
 
 function resetOptionalFactorStateForPreset(preset) {
-  isH2OEnabled = preset.enableH2O !== false;
-  isCHNOPSEnabled = preset.enableCHNOPS !== false;
-  isComplexLifeEnabled = !!preset.enableComplex;
-  isXEnabled = !!preset.enableX;
-
-  if (byId('H2O-toggle')) byId('H2O-toggle').classList.toggle('enabled', isH2OEnabled);
-  if (byId('CHNOPS-toggle')) byId('CHNOPS-toggle').classList.toggle('enabled', isCHNOPSEnabled);
-  if (byId('complex-life-toggle')) byId('complex-life-toggle').classList.toggle('enabled', isComplexLifeEnabled);
-  if (byId('x-toggle')) byId('x-toggle').classList.toggle('enabled', isXEnabled);
+  resetResearchFilterState({
+    f_H2O: preset.enableH2O !== false,
+    f_CHNOPS: preset.enableCHNOPS !== false,
+    f_complex_life: !!preset.enableComplex,
+    f_x: !!preset.enableX
+  });
+  syncResearchFilterUi();
 }
 
 function loadPreset(name) {
@@ -1788,6 +2421,8 @@ function loadPreset(name) {
   if (!p) return;
 
   setScenarioPreset(name);
+  resetParameterCalibrations();
+  setMoonTiltDependencePercent(null);
   resetGalaxySettingsForPresetSwitch();
   resetSimulationProfileForPreset();
 
@@ -1812,8 +2447,7 @@ function loadPreset(name) {
 window.loadPreset = loadPreset;
 
 // Snapshot of the scenario's factorized astronomy fields (value + bounds) captured while no
-// occurrence overlay is active. It is the source of truth that every overlay/Bryson transition
-// starts from, so Bryson η⊕ direct mode can never leak stale factorized values into pre/post.
+// occurrence overlay is active. Every overlay transition starts from this clean baseline.
 let scenarioFactorizedBaseline = null;
 const OCCURRENCE_MANUAL_EDIT_IDS = Object.freeze(['N_p_star', 'f_composition', 'f_orbit']);
 
@@ -1829,73 +2463,36 @@ function captureScenarioFactorizedBaseline() {
   scenarioFactorizedBaseline = snap;
 }
 
-// Clean scenario baseline values for the factorized fields (N_GHZ, f_sun_type, f_sun_age,
-// N_p_star, f_composition, f_orbit). Prefers the captured clean snapshot; falls back to the
-// active preset's values.
-function getScenarioBaselineValues() {
-  const out = {};
-  if (scenarioFactorizedBaseline) {
-    ASTRONOMY_PRIOR_FIELD_IDS.forEach(id => { out[id] = scenarioFactorizedBaseline[id].value; });
-    return out;
-  }
-  const preset = PRESETS[activePreset];
-  ASTRONOMY_PRIOR_FIELD_IDS.forEach(id => {
-    out[id] = preset && preset[id] !== undefined ? preset[id] : rawNumber(id, null);
-  });
-  return out;
-}
-
-function restoreScenarioFactorizedBaseline() {
-  if (!scenarioFactorizedBaseline) return;
-  ASTRONOMY_PRIOR_FIELD_IDS.forEach(id => {
-    const b = scenarioFactorizedBaseline[id];
-    if (!b) return;
-    setNumericControlValue(id, b.value);
-    setNumericControlBounds(id, { min: b.min, max: b.max });
-  });
-}
-
 function restoreScenarioFactorizedBaselineFields(ids, editedId = '') {
   if (!scenarioFactorizedBaseline || !Array.isArray(ids)) return;
   ids.forEach(id => {
     if (id === editedId) return;
     const b = scenarioFactorizedBaseline[id];
     if (!b) return;
-    setNumericControlValue(id, b.value);
-    setNumericControlBounds(id, { min: b.min, max: b.max });
+    // A blank captured before an overlay remains blank, never "null" or 0.
+    for (const [suffix, value] of [['', b.value], ['_min', b.min], ['_max', b.max]]) {
+      const el = byId(id + suffix);
+      if (el) el.value = value === null ? '' : String(value);
+    }
   });
 }
 
-// Single clean mode-transition entry point. Every overlay/Bryson switch restores the scenario
-// baseline first, then applies only what the target mode adds.
+// Undo only the outgoing overlay. The user can edit the host calibration,
+// stellar population and their bounds independently while it is active.
 function applyOccurrenceMode(mode) {
-  // Always start from the clean scenario baseline so no stale values leak between modes.
-  restoreScenarioFactorizedBaseline();
-
-  const model = BAYES[mode];
-  if (!model) return; // mode === null: baseline restore is the whole job.
-
-  if (model.occurrence_mode === 'eta_earth_direct') {
-    // Bryson η⊕ direct: occurrence is the direct η⊕ term. Do NOT write N_p_star, f_composition,
-    // or f_orbit into the visible inputs; they are bypassed and stay at the scenario baseline.
-    return;
-  }
-
-  // pre/post occurrence overlay: apply only its overlay_fields on top of the restored baseline.
-  applyAstronomyPriorModel(mode);
+  restoreScenarioFactorizedBaselineFields(BAYES[astronomyOverrideMode]?.overlay_fields);
+  astronomyOverrideMode = mode;
+  if (mode) applyAstronomyPriorModel(mode);
 }
 
 // Clear the occurrence overlay and return to the clean scenario baseline.
-// User-facing clear: restore the captured scenario baseline so any overlay/Bryson field changes
+// User-facing clear: restore the captured scenario baseline so any overlay field changes
 // are reverted before clearing. From loadPreset (fromPresetLoad: true): the preset has already
 // applied fresh values, so the old baseline must be dropped, not restored over the new preset.
 function clearAstronomyOverride(options = {}) {
   const fromPresetLoad = !!options.fromPresetLoad;
-  if (!fromPresetLoad && scenarioFactorizedBaseline) {
-    restoreScenarioFactorizedBaseline();
-  }
-  astronomyOverrideMode = null;
-  etaEarthBrysonValue = ETA_EARTH_BRYSON_DEFAULT;
+  if (fromPresetLoad) astronomyOverrideMode = null;
+  else applyOccurrenceMode(null);
   scenarioFactorizedBaseline = null;
   syncBayesianUi();
 }
@@ -1910,29 +2507,17 @@ function clearOccurrenceOverlayForManualEdit(controlId = '') {
   restoreScenarioFactorizedBaselineFields(model && model.overlay_fields, baseId);
 
   astronomyOverrideMode = null;
-  etaEarthBrysonValue = ETA_EARTH_BRYSON_DEFAULT;
   scenarioFactorizedBaseline = null;
   syncBayesianUi();
 }
 
-// Apply an occurrence overlay (pre/post) or Bryson η⊕ direct mode. Only this user action marks a
-// button active. The first transition out of the no-overlay state captures the scenario baseline.
+// Only factorized pre/post overlays are selectable. Reject retired modes before touching
+// inputs, result validity or the active model, including calls through the public aliases.
 function setBayesian(mode) {
-  if (!BAYES[mode]) return;
+  if (mode !== 'pre' && mode !== 'post') return false;
 
-  // Capture the clean scenario baseline the first time we leave the no-overlay state, so later
-  // overlay/Bryson switches never inherit stale factorized values.
+  // Capture the clean scenario baseline so later overlay switches never inherit stale values.
   if (astronomyOverrideMode === null) captureScenarioFactorizedBaseline();
-
-  astronomyOverrideMode = mode;
-
-  if (BAYES[mode].occurrence_mode === 'eta_earth_direct') {
-    etaEarthBrysonValue = Number.isFinite(Number(BAYES[mode].eta_earth_bryson))
-      ? Number(BAYES[mode].eta_earth_bryson)
-      : ETA_EARTH_BRYSON_DEFAULT;
-  } else {
-    etaEarthBrysonValue = ETA_EARTH_BRYSON_DEFAULT;
-  }
 
   applyOccurrenceMode(mode);
   markScenarioModified();
@@ -1941,6 +2526,7 @@ function setBayesian(mode) {
   }
   invalidateResults(false);
   syncBayesianUi();
+  return true;
 }
 window.setBayesian = setBayesian;
 window.setAstronomyOverride = setBayesian;
@@ -1956,10 +2542,11 @@ function setScale(s) {
 window.setScale = setScale;
 
 function detectionPresetMatches(preset) {
-  if (!preset) return false;
+  if (!preset || getDetectionInputError()) return false;
   const currentL = rawNumber('detection-L', preset.L);
+  const currentH = rawNumber('detection-H', preset.H);
   const currentFTx = rawNumber('detection-f_tx', preset.f_tx);
-  return nearlyEqual(currentL, preset.L, 1e-9, 0.5) && nearlyEqual(currentFTx, preset.f_tx);
+  return nearlyEqual(currentL, preset.L, 1e-9, 0.5) && nearlyEqual(currentH, preset.H, 1e-9, 0.5) && nearlyEqual(currentFTx, preset.f_tx);
 }
 
 function syncDetectionPresetUi() {
@@ -1971,6 +2558,13 @@ function syncDetectionPresetUi() {
 
 function refreshDetectionControls() {
   syncDetectionPresetUi();
+  if (distanceCalculated) {
+    for (const mode of ['mc', 'dt']) {
+      const inputs = fermiContexts[mode]?.inputs;
+      if (inputs) fermiContexts[mode] = makeFermiContext(inputs, mode, inputs.count);
+    }
+    renderFermiBox(fermiMode);
+  }
   renderCalculationConsole();
   if (simulationCompleted) renderDetectionPanel();
   updateShareButtons();
@@ -1981,6 +2575,7 @@ function setDetectionPreset(name) {
   if (!preset) return;
 
   if (byId('detection-L')) byId('detection-L').value = preset.L;
+  if (byId('detection-H')) byId('detection-H').value = preset.H;
   if (byId('detection-f_tx')) byId('detection-f_tx').value = preset.f_tx;
 
   refreshDetectionControls();
@@ -1994,20 +2589,30 @@ function renderDistanceHtml(metrics) {
       `<span class="result-label">${metrics.modelRadial.htmlLabel} /</span> ` +
         `<span class="bold-number">${fmtN(metrics.modelRadial.distance)}</span> ly` +
         (Number.isFinite(metrics.modelRadial.ciLow) && Number.isFinite(metrics.modelRadial.ciHigh)
-          ? ` (95% sampled model interval: ${fmtN(metrics.modelRadial.ciLow)}~${fmtN(metrics.modelRadial.ciHigh)} ly`
+          ? ` (95% sampled model interval: ${fmtN(metrics.modelRadial.ciLow)}~${fmtN(metrics.modelRadial.ciHigh)} ly)`
           : '') +
-        ` <em style="font-size:9px;color:var(--text-dim);">(default non-uniform baseline)</em>`
+        (metrics.modelRadial.pAtLeastOne < 0.999
+          ? ` / mean distance given at least one modelled candidate; P(at least one) = <span class="bold-number">${fmtExistencePct(metrics.modelRadial.pAtLeastOne)}</span>`
+          : '') +
+        ` / observer R<sub>0</sub> = ${metrics.modelRadial.rSunKpc.toFixed(1)} kpc, annulus ${metrics.modelRadial.innerKpc.toFixed(1)}–${metrics.modelRadial.outerKpc.toFixed(1)} kpc` +
+        (metrics.modelRadial.observerOutsideAnnulus
+          ? ` <strong>(R<sub>0</sub> lies outside the annulus: this is the distance from outside the GHZ, not a local-neighbourhood distance)</strong>`
+          : '') +
+        ` <em style="font-size:11px;color:var(--text-dim);">(projected 2D distance; non-uniform density)</em>`
     );
   }
 
   if (metrics.model3dDisk) {
-    rows.push(
+    rows.unshift(
       `<span class="result-label">${metrics.model3dDisk.htmlLabel} /</span> ` +
         `<span class="bold-number">${fmtN(metrics.model3dDisk.distance)}</span> ly` +
         (Number.isFinite(metrics.model3dDisk.ciLow) && Number.isFinite(metrics.model3dDisk.ciHigh)
-          ? ` (95% sampled model interval: ${fmtN(metrics.model3dDisk.ciLow)}~${fmtN(metrics.model3dDisk.ciHigh)} ly`
+          ? ` (95% sampled model interval: ${fmtN(metrics.model3dDisk.ciLow)}~${fmtN(metrics.model3dDisk.ciHigh)} ly)`
           : '') +
-        ` <em style="font-size:9px;color:var(--text-dim);">(uniform comparison baseline)</em>`
+        (metrics.model3dDisk.pAtLeastOne < 0.999
+          ? ` / P(at least one) = <span class="bold-number">${fmtExistencePct(metrics.model3dDisk.pAtLeastOne)}</span>`
+          : '') +
+        ` <em style="font-size:11px;color:var(--text-dim);">(finite 3D slab; mean given at least one)</em>`
     );
   }
 
@@ -2016,9 +2621,12 @@ function renderDistanceHtml(metrics) {
       `<span class="result-label">${metrics.model2d.htmlLabel} /</span> ` +
         `<span class="bold-number">${fmtN(metrics.model2d.distance)}</span> ly` +
         (Number.isFinite(metrics.model2d.ciLow) && Number.isFinite(metrics.model2d.ciHigh)
-          ? ` (95% sampled model interval: ${fmtN(metrics.model2d.ciLow)}~${fmtN(metrics.model2d.ciHigh)} ly`
+          ? ` (95% sampled model interval: ${fmtN(metrics.model2d.ciLow)}~${fmtN(metrics.model2d.ciHigh)} ly)`
           : '') +
-        ` <em style="font-size:9px;color:var(--text-dim);">(optimistic lower bound)</em>`
+        (metrics.model2d.pAtLeastOne < 0.999
+          ? ` / P(at least one) = <span class="bold-number">${fmtExistencePct(metrics.model2d.pAtLeastOne)}</span>`
+          : '') +
+        ` <em style="font-size:11px;color:var(--text-dim);">(projected 2D annulus; mean given at least one)</em>`
     );
   }
 
@@ -2026,8 +2634,21 @@ function renderDistanceHtml(metrics) {
     rows.push(
       `<span class="result-label">${metrics.model3dSphere.htmlLabel} /</span> ` +
         `<span class="bold-number">${fmtN(metrics.model3dSphere.distance)}</span> ly` +
-        (metrics.model3dSphere.noteHtml || '')
+        (metrics.model3dSphere.pAtLeastOne < 0.999
+          ? ` / P(at least one) = <span class="bold-number">${fmtExistencePct(metrics.model3dSphere.pAtLeastOne)}</span>`
+          : '') +
+        ` <em style="font-size:11px;color:var(--text-dim);">(heuristic 3D spherical shell; mean given at least one)</em>`
     );
+  }
+
+  if (!metrics.modelRadial && metrics.comparisonGeometry && rows.length) {
+    const g = metrics.comparisonGeometry;
+    rows.unshift(`<span class="result-label">INTERNAL DISTANCE GEOMETRY /</span> observer R<sub>0</sub> = ${g.observerKpc.toFixed(1)} kpc, annulus ${g.innerKpc.toFixed(1)}–${g.outerKpc.toFixed(1)} kpc` +
+      (g.observerOutsideAnnulus ? ' <strong>(R<sub>0</sub> lies outside the annulus)</strong>' : ''));
+  }
+  if (galaxyName === 'Custom Galaxy X' && rows.length) {
+    rows.push('<span class="result-note">Internal distances use the editable Milky Way radial proxy. ' +
+      getGalaxyXDetectionGeometryNote() + '</span>');
   }
 
   return rows.join('<br>');
@@ -2051,9 +2672,34 @@ function syncFermiModeUi() {
   }
 }
 
-function buildFermiCommunicationSupplementHtml(mode = fermiMode) {
-  // Kept for old callers; SETI details now appear only once in the narrative.
-  return '';
+// Keep the primary-inference group first and show the complete interpretation after each run.
+// The additional groups can still be collapsed manually after the user has seen the results.
+function splitFermiOverview(summary, hasUniverseScale) {
+  const extra = byId('fermi-summary-extra');
+  const more = byId('fermi-more');
+  const moreSummary = byId('fermi-more-summary');
+  if (!extra || !more || !summary || !summary.children) return;
+  extra.innerHTML = '';
+  const groups = Array.from(summary.children);
+  groups.slice(1).forEach(group => extra.appendChild(group));
+  const labels = groups.slice(1)
+    .map(group => {
+      const label = group.querySelector && group.querySelector('.fermi-summary-label');
+      return label ? label.textContent.replace(/\s+/g, ' ').trim() : '';
+    })
+    .filter(Boolean);
+  labels.push('Fermi communication context');
+  if (hasUniverseScale) labels.push('universe scale');
+  if (moreSummary) moreSummary.textContent = `More interpretation: ${labels.join(', ')}`;
+  more.hidden = false;
+  more.open = true;
+}
+
+function clearFermiOverviewDisclosure() {
+  const extra = byId('fermi-summary-extra');
+  const more = byId('fermi-more');
+  if (extra) extra.innerHTML = '';
+  if (more) more.hidden = true;
 }
 
 function renderFermiBox(preferredMode = null) {
@@ -2077,22 +2723,22 @@ function renderFermiBox(preferredMode = null) {
     content.innerHTML = '';
     tail.innerHTML = '';
     actions.innerHTML = '';
+    clearFermiOverviewDisclosure();
     box.classList.remove('visible');
     return;
   }
 
   summary.innerHTML = buildInterpretationHtml(fermiMode);
-  const communicationSupplementHtml = '';
   content.innerHTML = buildFermiGroupHtml(
     `<div class="fermi-context-label fermi-reveal-item">Fermi communication context</div>` +
-    `<div class="fermi-content-copy">${buildFermiNarrativeHtml(fermiContexts[fermiMode].html)}</div>` +
-    communicationSupplementHtml,
+    `<div class="fermi-content-copy">${buildFermiNarrativeHtml(fermiContexts[fermiMode].html)}</div>`,
     'narrative'
   );
   const universeHtml = buildUniverseScaleHtml(fermiMode);
   tail.innerHTML = universeHtml ? buildFermiGroupHtml(universeHtml, 'cosmic') : '';
+  splitFermiOverview(summary, Boolean(universeHtml));
   actions.innerHTML =
-    `<a class="fermi-copy-link fermi-reveal-item" onclick="copyToClipboard(event, 'fermi-copy-source')">Copy to clipboard</a>`;
+    `<button type="button" class="fermi-copy-link fermi-reveal-item" onclick="copyToClipboard(event, 'fermi-copy-source')">Copy to clipboard</button>`;
   applyFermiRevealSequence(box);
   box.classList.add('visible');
 }
@@ -2187,7 +2833,7 @@ function saveHistoryEntry() {
     const isCurrentMc = mcState === 'current';
     // Do not turn missing Monte Carlo data into zero.
     const mcPlaceholder = mcState === 'stale' ? 'stale' : 'not run';
-    const mcDisplay = v => Number.isFinite(v) ? (v < 1 ? v.toExponential(2) : Math.round(v)) : mcPlaceholder;
+    const mcDisplay = v => Number.isFinite(v) ? fmtN(v) : mcPlaceholder;
     // Raw values only exist for the current run.
     const mcRaw = v => isCurrentMc && Number.isFinite(v) ? v : null;
     const mcMedianQ50Display = isCurrentMc ? mcDisplay(mcMedianQ50) : mcPlaceholder;
@@ -2200,9 +2846,14 @@ function saveHistoryEntry() {
     store.items.push({
       date: new Date().toLocaleString('en-US'),
       selectedPreset: activePreset || 'custom',
+      resultStage: getCurrentResultSemantics().key,
+      resultUnit: getCurrentResultSemantics().nounPlural,
+      seed: isCurrentMc ? lastMonteCarloRunMetadata?.seed : null,
+      activeTerms: getActiveResearchEquationState().terms.map(t => t.key),
       scenario: getScenarioExportLabel(),
       scenarioLabel: getScenarioExportLabel(),
       scenarioState: typeof getScenarioState === 'function' ? getScenarioState() : null,
+      moonTiltDependencePercent: getMoonTiltDependencePercent(),
       galaxy: galaxyName,
       basis: isCurrentMc
         ? `${(lastMonteCarloDisplayConfig && lastMonteCarloDisplayConfig.shortSamplingEngineLabel) || 'Monte Carlo'} q50 median`
@@ -2253,18 +2904,20 @@ function saveHistoryEntry() {
       mcQ025Raw: mcRaw(mcQ025),
       mcQ975Raw: mcRaw(mcQ975),
       activeDistanceModel: distanceSnapshot.activeDistanceModel || null,
+      distanceApplicable: distanceSnapshot.distanceApplicable ?? true,
+      distanceNotApplicableReason: distanceSnapshot.distanceNotApplicableReason || null,
       activeDistanceBasis: distanceSnapshot.activeDistanceBasis || null,
       activeDistanceCountBasis: distanceSnapshot.activeDistanceCountBasis || null,
       displayedDistanceValue: Number.isFinite(distanceSnapshot.displayedDistanceValue)
-        ? Math.round(distanceSnapshot.displayedDistanceValue)
+        ? distanceSnapshot.displayedDistanceValue
         : null,
       displayedDistanceLabel: distanceSnapshot.displayedDistanceLabel || null,
-      distanceRadial: Number.isFinite(distanceSnapshot.distanceRadial) ? Math.round(distanceSnapshot.distanceRadial) : null,
-      distance2D: Number.isFinite(distanceSnapshot.distance2D) ? Math.round(distanceSnapshot.distance2D) : null,
-      distance3DDisk: Number.isFinite(distanceSnapshot.distance3DDisk) ? Math.round(distanceSnapshot.distance3DDisk) : null,
-      distance3DSphere: Number.isFinite(distanceSnapshot.distance3DSphere) ? Math.round(distanceSnapshot.distance3DSphere) : null,
+      distanceRadial: Number.isFinite(distanceSnapshot.distanceRadial) ? distanceSnapshot.distanceRadial : null,
+      distance2D: Number.isFinite(distanceSnapshot.distance2D) ? distanceSnapshot.distance2D : null,
+      distance3DDisk: Number.isFinite(distanceSnapshot.distance3DDisk) ? distanceSnapshot.distance3DDisk : null,
+      distance3DSphere: Number.isFinite(distanceSnapshot.distance3DSphere) ? distanceSnapshot.distance3DSphere : null,
       externalReferenceDistance: distanceSnapshot.activeDistanceBasis === 'external reference distance' && Number.isFinite(distanceSnapshot.displayedDistanceValue)
-        ? Math.round(distanceSnapshot.displayedDistanceValue)
+        ? distanceSnapshot.displayedDistanceValue
         : null
     });
     writeHistoryStore(store);
@@ -2274,11 +2927,11 @@ function saveHistoryEntry() {
 }
 
 function buildExpectedWithinPills(count, geom, refModel = null) {
-  if (!Number.isFinite(count) || count <= 0 || !geom) return null;
+  if (!getDistanceApplicability().applicable) return null;
+  if (!Number.isFinite(count) || count <= 0 || !geom || !refModel) return null;
 
-  let modelLabel = '3D GHZ disk';
-  let modelNote = 'Same active 3D GHZ disk model as the headline distance. The search sphere is capped at disk thickness when the radius exceeds the GHZ half-thickness.';
-  let modelKind = '3d-disk';
+  let modelLabel = refModel.modelLabel;
+  let modelNote = '';
   let expectedAtRadius = null;
 
   if (refModel && refModel.isRadial && typeof buildRadialGHZDensityProfile === 'function' && typeof radialMeanWithinDistance === 'function') {
@@ -2286,36 +2939,13 @@ function buildExpectedWithinPills(count, geom, refModel = null) {
     if (profile) {
       modelLabel = 'radial GHZ density';
       modelNote = 'Same active radial GHZ density model as the headline distance. Values are Lambda(r): the expected count inside an observer-centred search circle in the non-uniform radial GHZ profile.';
-      modelKind = 'radial';
-      expectedAtRadius = radius => radialMeanWithinDistance(count, profile, radius / 3261.56);
+      expectedAtRadius = radius => radialMeanWithinDistance(count, profile, radius / KPC_TO_LY);
     }
   }
 
-  if (!expectedAtRadius && refModel && refModel.modelLabel === '2D GHZ annulus' && Number.isFinite(geom.area) && geom.area > 0) {
-    const density2D = count / geom.area;
-    modelLabel = '2D GHZ annulus';
-    modelNote = 'Same active 2D GHZ annulus model as the headline distance. Values use the expected count inside a projected observer-centred search circle.';
-    modelKind = '2d';
-    expectedAtRadius = radius => density2D * Math.min(Math.PI * radius * radius, geom.area);
-  }
-
-  if (!expectedAtRadius && refModel && refModel.modelLabel === '3D GHZ shell' && Number.isFinite(geom.volumeSphere) && geom.volumeSphere > 0) {
-    const densityShell = count / geom.volumeSphere;
-    modelLabel = '3D GHZ shell';
-    modelNote = 'Same active 3D GHZ shell reference model as the headline distance. Values use the expected count inside a local spherical search volume.';
-    modelKind = '3d-shell';
-    expectedAtRadius = radius => densityShell * Math.min((4 / 3) * Math.PI * Math.pow(radius, 3), geom.volumeSphere);
-  }
-
-  if (!expectedAtRadius && Number.isFinite(geom.volumeDisk) && geom.volumeDisk > 0) {
-    const density3D = count / geom.volumeDisk;
-    const halfThick = geom.thickness / 2;
-    expectedAtRadius = radius => {
-      const volume = radius <= halfThick
-        ? (4 / 3) * Math.PI * Math.pow(radius, 3)
-        : Math.PI * radius * radius * geom.thickness;
-      return density3D * Math.min(volume, geom.volumeDisk);
-    };
+  if (!expectedAtRadius && refModel.comparisonModel && typeof comparisonExpectedWithin === 'function') {
+    modelNote = 'The pills use the exact intersection of the observer-centred search region with the same finite comparison region used for the headline distance. The 3D disk also intersects the finite slab thickness.';
+    expectedAtRadius = radius => comparisonExpectedWithin(refModel.comparisonModel, count, radius / KPC_TO_LY, geom);
   }
 
   if (!expectedAtRadius) return null;
@@ -2323,16 +2953,16 @@ function buildExpectedWithinPills(count, geom, refModel = null) {
   const html = [100, 200, 300, 400, 500, 1000, 2000, 3000]
     .map(radius => {
       const expected = expectedAtRadius(radius);
-      const expectedFmt = expected < 0.001 ? '∅' : fmtHuman(expected);
-      const probability = Number.isFinite(expected) && expected >= 0 ? 1 - Math.exp(-expected) : NaN;
+      const expectedFmt = expected === 0 ? '0' : expected < 0.001 ? '&lt;0.001' : fmtHuman(expected);
+      const probability = Number.isFinite(expected) && expected >= 0 ? -Math.expm1(-expected) : NaN;
       const probabilityTitle = Number.isFinite(probability)
-        ? `Poisson P(at least one within ${radius.toLocaleString()} ly) = ${fmtExistencePct(probability, true)}`
-        : `Poisson probability unavailable for ${radius.toLocaleString()} ly`;
-      return `<span class="fermi-pill" title="${probabilityTitle}"><strong>${radius.toLocaleString()} ly</strong> ${expectedFmt}</span>`;
+        ? `Poisson P(at least one within ${radius.toLocaleString('en-US')} ly) = ${fmtExistencePct(probability, true)}`
+        : `Poisson probability unavailable for ${radius.toLocaleString('en-US')} ly`;
+      return `<span class="fermi-pill" title="${probabilityTitle}"><strong>${radius.toLocaleString('en-US')} ly</strong> ${expectedFmt}</span>`;
     })
     .join('');
 
-  return { html, modelLabel, modelNote, modelKind };
+  return { html, modelLabel, modelNote };
 }
 
 function buildHostBreakdownHtml() {
@@ -2356,7 +2986,7 @@ function buildHostBreakdownHtml() {
     .join('');
 
   return (
-    `Effective host-star term <span class="bold-number">${fmtN(channels.total)}</span> is built from the weighted G/K/M channels below.` +
+    `Effective host-star term <span class="bold-number">${fmtN(channels.total)}</span> is built from the weighted G/K/M channels below${ADV.modules.spinObliquity.enabled ? ' (before spin survival)' : ''}.` +
     `<div class="fermi-pill-row">${pills}</div>` +
     `<div class="fermi-subnote">M dwarfs often dominate the raw count, but activity and tidal-lock penalties can suppress their effective contribution strongly.</div>`
   );
@@ -2369,7 +2999,7 @@ function buildTopDriversHtml() {
 
   const drivers = SENS.compute().slice(0, 3);
   if (!drivers.length) {
-    return `<div class="fermi-subnote">Sensitivity storage is empty for this state. Run Monte Carlo once more with the module enabled to extract the dominant drivers.</div>`;
+    return `<div class="fermi-subnote">Sensitivity storage is empty for this state. Click Calculate once more with the module enabled to extract the dominant drivers.</div>`;
   }
 
   const pills = drivers
@@ -2487,20 +3117,21 @@ function getDetectionPanelBasis() {
   };
 }
 
-function getCurrentEffectiveModelStars() {
-  if (typeof getEffectiveNGHZ === 'function') {
-    const effective = getEffectiveNGHZ();
-    const value = effective ? Number(effective.value) : NaN;
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-
-  return Math.max(1, rawNumber('N_GHZ', 1e10));
-}
-
 function getUniverseScaleBasis(mode = fermiMode) {
   const basis = getInterpretationBasis(mode);
   const scenario = getScenarioState();
   const boundsDescriptor = getMonteCarloBoundsDescriptor();
+  const plan = getUniverseDenominatorPlan();
+  const unavailable = reason => ({
+    available: false, basis, denominator: plan, perStarYield: null, scale: null, yieldInterval: null,
+    label: 'Universe scaling unavailable', note: reason
+  });
+  if (!(plan.stars > 0) || !Number.isFinite(plan.stars)) {
+    return unavailable(plan.reason || 'A positive stellar denominator is required.');
+  }
+  if (basis.mode === 'mc' && monteCarloYieldStats?.invalidDraws) {
+    return unavailable(`${monteCarloYieldStats.invalidDraws} draws have an invalid denominator or exceed the represented total. Adjust the total or input ranges; no draws were silently discarded.`);
+  }
 
   if (
     basis.mode === 'mc' &&
@@ -2512,24 +3143,22 @@ function getUniverseScaleBasis(mode = fermiMode) {
     const yieldPoint = Number.isFinite(monteCarloYieldStats.median)
       ? monteCarloYieldStats.median
       : monteCarloYieldStats.mean;
-    const scalePoint = Number.isFinite(monteCarloYieldStats.scaleMedian)
-      ? monteCarloYieldStats.scaleMedian
-      : monteCarloYieldStats.scaleMean;
+    const scalePoint = computeUniverseScaleFromYield(yieldPoint);
     return {
-      basis,
+      basis, available: true, denominator: plan,
       perStarYield: yieldPoint,
       scale: scalePoint,
       yieldInterval: monteCarloYieldStats,
       label: `Monte Carlo per-sample yield scaling with ${boundsDescriptor.label}`,
       note:
-        `Scenario state: ${scenario.label}. Universe-scale extrapolation uses the MEDIAN (q50) per-sample yield N_i / N_GHZ_i, which is the methodologically preferred point estimate for multiplicative chains; the arithmetic mean would drift above due to Jensen's inequality on the right-skewed sample distribution.`
+        `Scenario state: ${scenario.label}. Median yield ${plan.label}: ${plan.source === 'ghz' ? 'N_i / N_GHZ_i' : plan.source === 'per_star' ? 'N_i' : 'N_i / represented stars in draw i'}. This transfer to all stars is illustrative.`
     };
   }
 
-  const currentModelStars = getCurrentEffectiveModelStars();
-  const perStarYield = basis.count / currentModelStars;
+  if (basis.mode === 'mc') return unavailable('No paired stellar denominators are available; recalculate.');
+  const perStarYield = basis.count / plan.stars;
   return {
-    basis,
+    basis, available: true, denominator: plan,
     perStarYield,
     scale: computeUniverseScaleFromYield(perStarYield),
     yieldInterval: null,
@@ -2537,8 +3166,9 @@ function getUniverseScaleBasis(mode = fermiMode) {
       basis.mode === 'dt'
         ? `Deterministic scenario per-star yield scaling for ${scenario.label}`
         : `Deterministic fallback per-star yield scaling for ${scenario.label}`,
-    note:
-      `This uses ${basis.label} divided by the effective N_GHZ used in the current model state.`
+    note: plan.source === 'per_star'
+      ? 'This is already a per-star model yield; no second division by an inactive star-count input is applied.'
+      : `This divides the count by ${fmtN(plan.stars)} stars: ${plan.label}. This transfer to all stars is illustrative.`
   };
 }
 
@@ -2549,13 +3179,19 @@ function buildInterpretationHtml(mode = fermiMode) {
   const currentMode = basis.mode;
   const basisCount = basis.count;
   const basisLabel = basis.label;
+  const resultSemantics = typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics()
+    : { nounPlural: 'model outputs', objectPlural: 'model outputs', galaxyScoped: false };
+  const resultNoun = resultSemantics.nounPlural;
+  const resultObjects = resultSemantics.objectPlural || resultNoun;
+  const resultWhere = resultSemantics.galaxyScoped ? ` in ${galaxyName}` : '';
   const itr = clamp(
     parseInt(byId('iterations').value || '2000', 10),
     MONTE_CARLO_ITERATIONS_MIN,
     MONTE_CARLO_ITERATIONS_MAX
   );
   const modalLabel =
-    mostFrequent < 1 ? mostFrequent.toExponential(2) : Math.round(mostFrequent).toLocaleString();
+    mostFrequent < 1 ? mostFrequent.toExponential(2) : Math.round(mostFrequent).toLocaleString('en-US');
   const simulationOptions = getSimulationOptions();
   const simulationSummary = describeSimulationOptions(simulationOptions);
   // Prefer the resolved config from the latest run so narrative wording matches
@@ -2568,14 +3204,12 @@ function buildInterpretationHtml(mode = fermiMode) {
 
   const bayesLabel = !astronomyOverrideMode
     ? `(scenario astronomy values; no occurrence overlay)`
-    : getActiveOccurrenceMode() === 'eta_earth_direct'
-      ? `(${getAstronomyPriorModel().shortLabel} occurrence mode)`
-      : `(${getAstronomyPriorModel().shortLabel} occurrence overlay)`;
+    : `(${getAstronomyPriorModel().shortLabel} occurrence overlay)`;
 
-  const pAtLeastOne = 1 - Math.exp(-Math.max(0, basisCount));
+  const distanceApplicability = getDistanceApplicability();
+  const pAtLeastOne = distanceApplicability.applicable ? -Math.expm1(-Math.max(0, basisCount)) : null;
   const health = computeModelHealthSummary();
   const detection = computeDetectionFilter(basisCount);
-  const geom = getGHZGeometryLy();
   const distanceScenario = buildDistanceScenario(
     basisCount,
     currentMode === 'mc' ? mcQ025 : null,
@@ -2585,25 +3219,29 @@ function buildInterpretationHtml(mode = fermiMode) {
   const referenceDistance = Number.isFinite(distanceScenario.fermiDistance)
     ? distanceScenario.fermiDistance
     : null;
-  const requiredOneWayL = Number.isFinite(referenceDistance) ? referenceDistance : null;
-  const requiredTwoWayL = Number.isFinite(referenceDistance) ? referenceDistance * 2 : null;
   const isExternalGalaxy = galaxyName !== 'Milky Way (MW)' && galaxyName !== 'Custom Galaxy X';
   const expectedWithinPills =
     isExternalGalaxy || distanceScenario.kind === 'external'
       ? null
-      : buildExpectedWithinPills(basisCount, geom, distanceScenario.refModel);
+      : buildExpectedWithinPills(basisCount, distanceMetrics && distanceMetrics.comparisonGeometry, distanceScenario.refModel);
 
   let keyTakeaway =
-    `The current ${basisLabel} suggests <span class="bold-number">${fmtN(basisCount)}</span> modelled Earth-like candidates${lifeLabel()} in ${galaxyName}`;
+    `The current ${basisLabel} suggests <span class="bold-number">${fmtN(basisCount)}</span> ${resultNoun}${resultWhere}`;
   if (Number.isFinite(referenceDistance)) {
+    const ref = distanceScenario.refModel;
+    const label = ref?.isRadial || ref?.comparisonModel === '2d' ? 'projected 2D nearest-neighbour separation'
+      : distanceScenario.kind === 'external' ? 'galaxy reference distance from Earth' : '3D nearest-neighbour distance';
     keyTakeaway +=
-      `, with a nearest GHZ-style reference distance of roughly <span class="bold-number">${fmtN(referenceDistance)}</span> light years`;
+      `, with a ${label} of roughly <span class="bold-number">${fmtN(referenceDistance)}</span> light years`;
   }
   if (detection) {
     keyTakeaway +=
-      `, yet the chance of at least one <strong>detectable transmitter</strong> being active within the current range right now is only <span class="bold-number">${fmtPct(detection.p_detect_pct)}</span>.`;
+      `, while the conditional chance of at least one <strong>modelled signal arriving now</strong> from inside the independently assumed search reach H is <span class="bold-number">${fmtPct(detection.p_detect_pct)}</span>. ` +
+      `This is a conditional model output under the assumed f_tx, L and H, not an empirical survey-detection probability.`;
   } else {
     keyTakeaway += '.';
+    const applicability = typeof getDetectionApplicability === 'function' ? getDetectionApplicability() : { applicable: true };
+    if (!applicability.applicable) keyTakeaway += ` ${applicability.reason}`;
   }
 
   const sections = [];
@@ -2621,15 +3259,20 @@ function buildInterpretationHtml(mode = fermiMode) {
   });
 
   sections.push({
+    label: 'Population and assumptions',
+    text: Object.values(getPopulationScope()).map(escapeHtml).join(' ')
+  });
+
+  sections.push({
     label: 'Result summary',
     text:
       currentMode === 'dt'
-        ? `The deterministic calculation using the current central parameter values yields <span class="bold-number">${fmtN(basisCount)}</span> modelled Earth-like candidates${lifeLabel()} in ${galaxyName}.<br><br>` +
-          `For reference, the latest Monte Carlo run based on ${itr.toLocaleString()} ${narrEngineLabel} draws with ${narrDistributionLabel}, ${narrCorrelationLabel}, and ${narrBasisLabel} ${bayesLabel} gives q50 median <span class="bold-number">${fmtN(mcMedianQ50)}</span> and arithmetic mean <span class="bold-number">${fmtN(mcArithmeticMean)}</span>, ` +
+        ? `The deterministic calculation using the current central parameter values yields <span class="bold-number">${fmtN(basisCount)}</span> ${resultNoun}${resultWhere}.<br><br>` +
+          `For reference, the latest Monte Carlo run based on ${itr.toLocaleString('en-US')} ${narrEngineLabel} draws with ${narrDistributionLabel}, ${narrCorrelationLabel}, and ${narrBasisLabel} ${bayesLabel} gives q50 median <span class="bold-number">${fmtN(mcMedianQ50)}</span> and arithmetic mean <span class="bold-number">${fmtN(mcArithmeticMean)}</span>, ` +
           `with a 95% sampled model interval of [<span class="bold-number">${fmtN(mcQ025)}</span>, <span class="bold-number">${fmtN(mcQ975)}</span>] (q2.5–q97.5; not an observational confidence interval). ` +
           `Mode estimate: ~<span class="bold-number">${modalLabel}</span>. Sample standard deviation: <span class="bold-number">${fmtN(stdDev)}</span>.`
-        : `Based on ${itr.toLocaleString()} ${narrEngineLabel} draws with ${narrDistributionLabel}, ${narrCorrelationLabel}, and ${narrBasisLabel} ${bayesLabel}, ` +
-          `the model estimates <span class="bold-number">${fmtN(basisCount)}</span> modelled Earth-like candidates${lifeLabel()} in ${galaxyName}.<br><br>` +
+        : `Based on ${itr.toLocaleString('en-US')} ${narrEngineLabel} draws with ${narrDistributionLabel}, ${narrCorrelationLabel}, and ${narrBasisLabel} ${bayesLabel}, ` +
+          `the model estimates <span class="bold-number">${fmtN(basisCount)}</span> ${resultNoun}${resultWhere}.<br><br>` +
           `MC arithmetic mean: <span class="bold-number">${fmtN(mcArithmeticMean)}</span>. ` +
           `95% sampled model interval: [<span class="bold-number">${fmtN(mcQ025)}</span>, ` +
           `<span class="bold-number">${fmtN(mcQ975)}</span>] (q2.5–q97.5; not an observational confidence interval). ` +
@@ -2644,49 +3287,36 @@ function buildInterpretationHtml(mode = fermiMode) {
     sections.push({
       label: 'Bounds check',
       text:
-        `Optional robust interval envelope: [<span class="bold-number">${fmtN(simulationEnvelope.low)}</span>, ` +
-        `<span class="bold-number">${fmtN(simulationEnvelope.high)}</span>]. This is a sampled-parameter min/max bounds check, not the empirical Monte Carlo sampled model interval. ` +
-        (fixedAdvanced.length ? `Active advanced controls fixed in this envelope: ${fixedAdvanced.join(', ')}.` : '')
+        `Two endpoint scenarios — not bounds. All lower inputs: <span class="bold-number">${fmtN(simulationEnvelope.allLower)}</span>; ` +
+        `all upper inputs: <span class="bold-number">${fmtN(simulationEnvelope.allUpper)}</span>. Other combinations can produce smaller or larger results. These scenarios have no probability coverage. ` +
+        (fixedAdvanced.length ? `Active advanced controls held fixed: ${fixedAdvanced.join(', ')}.` : '')
     });
   }
 
-  sections.push({
+  sections.push(distanceApplicability.applicable ? {
     label: 'Existence odds',
     text:
-      `Poisson probability of at least one such planet in the modelled system under this ${currentMode === 'dt' ? 'deterministic central count' : 'Monte Carlo q50 median'}: ` +
+      `Poisson probability of at least one object from this active result stage (${resultObjects}) in the modelled system under this ${currentMode === 'dt' ? 'deterministic central count' : 'Monte Carlo q50 median'}: ` +
       `<span class="bold-number">${fmtExistencePct(pAtLeastOne)}</span>.`
+  } : {
+    label: distanceApplicability.incompleteModel ? 'Incomplete model' : 'Population normalization',
+    text: distanceApplicability.reason
   });
 
   if (expectedWithinPills) {
-    const showDiskNearestNote = expectedWithinPills.modelKind === '3d-disk';
-    const r1ly = showDiskNearestNote && geom.volumeDisk > 0 && basisCount > 0
-      ? Math.pow(3 * geom.volumeDisk / (4 * Math.PI * basisCount), 1 / 3)
-      : null;
-    const dNearestLy = r1ly ? gamma(1 + 1 / 3) * r1ly : null;
-
-    const r1note = r1ly
-      ? `<div class="fermi-subnote" style="margin-top:6px">
-           <strong>Why is the nearest-planet distance (${fmtN(dNearestLy)} ly) smaller than the radius where E[N] = 1 (${fmtN(r1ly)} ly?</strong><br>
-           These are two different statistics. <em>E[N] = 1</em> is the sphere radius at which you expect exactly one planet on average ~ here ~${fmtN(r1ly)} ly.
-           The <em>mean nearest-neighbour distance</em> is the average distance to the single closest planet ~ here ~${fmtN(dNearestLy)} ly.
-           In a 3D Poisson process these differ by a factor of Γ(⁴⁄₃) ≈ 0.893, because the nearest neighbour is
-           statistically pulled slightly inward relative to the "expected count = 1" radius.
-           At the nearest-neighbour distance the expected count is ≈ 0.71, not 1 ~ both values are internally consistent.
-         </div>`
-      : '';
-
     sections.push({
       label: 'Local neighbourhood',
       text:
-        `Expected modelled Earth-like candidates inside local search radii using the active <strong>${expectedWithinPills.modelLabel}</strong> distance model:` +
+        `Expected ${resultObjects} inside local search radii using the active <strong>${expectedWithinPills.modelLabel}</strong> distance model:` +
         `<div class="fermi-pill-row">${expectedWithinPills.html}</div>` +
-        `<div class="fermi-subnote"><strong>How to read this:</strong> the headline nearest-distance number is the mean nearest-neighbour distance <em>E[D]</em>. The pills below show <em>Lambda(r)</em>, the expected count inside radius <em>r</em>. <em>Lambda(E[D])</em> does not have to equal 1, so values like 0.67 at 300 ly can still be consistent with a nearest-distance expectation near 300 ly. In a Poisson model, the chance of at least one object inside radius <em>r</em> is <em>1 - e^-Lambda(r)</em>.</div>` +
-        `<div class="fermi-subnote">${expectedWithinPills.modelNote}</div>` +
-        r1note
+        `<div class="fermi-subnote"><strong>How to read this:</strong> the headline nearest-distance number is <em>E[D | N ≥ 1]</em>, the mean distance given at least one modelled candidate in the finite region. The pills show <em>Λ(r)</em>, the expected count inside radius <em>r</em>. <em>Λ(E[D | N ≥ 1])</em> need not equal 1. Under the Poisson assumption, P(at least one within <em>r</em>) = 1 − e<sup>−Λ(r)</sup>.</div>` +
+        `<div class="fermi-subnote">${expectedWithinPills.modelNote}</div>`
     });
   }
 
-  if (distanceScenario.kind === 'sparse') {
+  if (distanceScenario.kind === 'not-applicable') {
+    sections.push({ label: 'Distance frame', text: distanceScenario.reason });
+  } else if (distanceScenario.kind === 'sparse') {
     sections.push({
       label: 'Distance frame',
       text:
@@ -2707,14 +3337,19 @@ function buildInterpretationHtml(mode = fermiMode) {
         `No geometric distance model is currently active, so the calculator does not show the nearest-neighbour estimate even though the current ${basisLabel} is above one.`
     });
   } else {
+    const distanceLines = [
+      ['Uniform finite slab: 3D GHZ disk', distanceMetrics && distanceMetrics.model3dDisk],
+      ['Projected radial GHZ density (2D)', distanceMetrics && distanceMetrics.modelRadial],
+      ['Uniform finite-annulus comparison: 2D GHZ annulus', distanceMetrics && distanceMetrics.model2d],
+      ['Heuristic spherical-shell comparison: 3D GHZ shell', distanceMetrics && distanceMetrics.model3dSphere]
+    ].filter(([, model]) => model && Number.isFinite(model.distance))
+      .map(([label, model]) => `${label} <span class="bold-number">${fmtN(model.distance)}</span> ly.`);
     sections.push({
       label: 'Distance frame',
       text:
-        `Default non-uniform baseline: radial GHZ density <span class="bold-number">${distanceMetrics && distanceMetrics.modelRadial && Number.isFinite(distanceMetrics.modelRadial.distance) ? Math.round(distanceMetrics.modelRadial.distance).toLocaleString() : '∞'}</span> ly. ` +
-        `Uniform comparison baseline: 3D GHZ disk <span class="bold-number">${distanceMetrics && distanceMetrics.model3dDisk && Number.isFinite(distanceMetrics.model3dDisk.distance) ? Math.round(distanceMetrics.model3dDisk.distance).toLocaleString() : '∞'}</span> ly. ` +
-        `Optimistic lower bound: 2D annulus <span class="bold-number">${distanceMetrics && distanceMetrics.model2d && Number.isFinite(distanceMetrics.model2d.distance) ? Math.round(distanceMetrics.model2d.distance).toLocaleString() : '∞'}</span> ly. ` +
-        `Additional shell-style reference: 3D GHZ shell <span class="bold-number">${distanceMetrics && distanceMetrics.model3dSphere && Number.isFinite(distanceMetrics.model3dSphere.distance) ? Math.round(distanceMetrics.model3dSphere.distance).toLocaleString() : '∞'}</span> ly.<br><br>` +
-        `The radial model uses an exponential-disk GHZ intensity and a non-homogeneous Poisson void-probability integral. The uniform 2D/3D models remain comparison geometries, not catalogue predictions.`
+        `${distanceLines.join(' ')}<br><br>` +
+        `Every internal model uses the same editable R<sub>0</sub> and annulus boundaries, with a finite-region Poisson mean distance given at least one candidate. The radial and uniform 2D curves are projected separations that omit height above the Galactic plane; the 3D disk includes the assumed slab thickness. These are geometric comparisons, not catalogue predictions. ` +
+        (galaxyName === 'Custom Galaxy X' ? 'For Custom Galaxy X this internal geometry is an explicit Milky Way proxy. ' + getGalaxyXDetectionGeometryNote() : '')
     });
   }
 
@@ -2732,7 +3367,10 @@ function buildInterpretationHtml(mode = fermiMode) {
     'Primary inference': 'core',
     'Model health': 'core',
     'Result summary': 'core',
+    'Population and assumptions': 'core',
     'Existence odds': 'core',
+    'Population normalization': 'core',
+    'Incomplete model': 'core',
     'Bounds check': 'search',
     'Distance frame': 'spatial',
     'Local neighbourhood': 'spatial',
@@ -2756,21 +3394,94 @@ function buildInterpretationHtml(mode = fermiMode) {
     .join('');
 }
 
+// The Galaxy controls own the saved settings. The result card is a live
+// editor for that same assumption, never a second workspace parameter.
+function syncUniverseReferenceControls() {
+  const choice = byId('universe-denominator');
+  const total = byId('universe-total-stars');
+  if (!choice || !total) return;
+  const source = getNGHZSource();
+  const radial = source === 'radial_ghz_integrator';
+  choice.disabled = radial;
+  total.disabled = radial || choice.value === 'ghz' ||
+    (choice.value === 'auto' && source === 'simple_galaxy_scaling');
+  const notice = byId('universe-disk-notice');
+  if (notice) notice.hidden = !radial;
+}
+
+function updateUniverseTotal(input) {
+  const total = byId('universe-total-stars');
+  if (!total || total.disabled) return;
+  const editor = byId('universe-card-stars');
+  if (input !== total) total.value = input.value;
+  if (editor && input !== editor) editor.value = total.value;
+  const plan = getUniverseDenominatorPlan();
+  if (!plan.editable) return;
+  refreshFixedUniverseYield(plan);
+  const output = byId('universe-scale-result');
+  if (!editor || !output) return;
+  const current = getUniverseScaleBasis(fermiMode);
+  editor.setAttribute('aria-invalid', String(!current.available));
+  // Keep the focused input in the DOM, including while its value is blank.
+  output.innerHTML = buildUniverseScaleResult(current);
+}
+
 function buildUniverseScaleHtml(mode = fermiMode) {
+  if (typeof getCurrentResultSemantics === 'function' && getCurrentResultSemantics().incompleteModel) return '';
   if (!simulationCompleted || !distanceCalculated) return '';
 
   const universeBasis = getUniverseScaleBasis(mode);
+  const plan = universeBasis.denominator;
+  const editor = plan.editable
+    ? `<div class="universe-editor">
+         <label for="universe-card-stars">Parent population (stars)</label>
+         <input type="number" id="universe-card-stars" min="1" max="1e30" step="any"
+           value="${escapeHtml(byId('universe-total-stars').value)}" data-workspace-only
+           aria-describedby="universe-card-hint" aria-invalid="${!universeBasis.available}">
+         <button type="button" class="btn" id="universe-card-reset">Use 200 billion</button>
+         <span id="universe-card-hint">Model assumption, not a census. Editing this value changes only the extrapolation.</span>
+       </div>` : '';
+  return `<div class="fermi-summary-block">
+    <div class="fermi-summary-label">Universe scale</div>
+    ${editor}
+    <div class="fermi-summary-copy" id="universe-scale-result" role="status">${buildUniverseScaleResult(universeBasis)}</div>
+  </div>`;
+}
+
+function buildUniverseScaleResult(universeBasis) {
   const basis = universeBasis.basis;
+  const plan = universeBasis.denominator;
+  if (!universeBasis.available) {
+    return '<strong>Universe scale unavailable.</strong> ' + escapeHtml(universeBasis.note);
+  }
+  const population = plan.source === 'per_star'
+    ? 'Already a yield per star. No additional division is applied.'
+    : plan.source === 'disk'
+      ? 'Full modelled disk: ' + fmtN(plan.stars) + ' stars, including those outside the GHZ.' +
+        (basis.mode === 'mc' && getRadialSamplingPlan().total
+          ? ' This is the central value. Each draw uses its own disk total.' : '')
+      : (plan.source === 'ghz' ? 'Selected GHZ only' : plan.source === 'galaxy_total'
+          ? 'Whole model galaxy' : 'Assumed parent population') + ': ' + fmtN(plan.stars) + ' stars.';
+  const resultSemantics = typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics()
+    : { nounPlural: 'model outputs', objectPlural: 'model outputs' };
+  // The input may be a yield per star, but multiplying it by an assumed number
+  // of stars gives an absolute total. Do not carry the per-star unit forward.
+  const resultObjects = (resultSemantics.objectPlural || resultSemantics.nounPlural).replace(/ per selected star$/, '');
   const minUni = universeBasis.scale.min;
   const maxUni = universeBasis.scale.max;
-  const fmtUniverseInteger = value =>
-    value < 1 ? value.toExponential(2) : Math.round(value).toLocaleString();
+  // The extrapolation spans orders of magnitude, not single-object precision.
+  const fmtUniverseCount = value => {
+    if (value === 0) return '0';
+    const [significand, exponent] = value.toExponential(2).split('e');
+    return significand + ' × 10<sup>' + Number(exponent) + '</sup>';
+  };
   const intervalText =
     universeBasis.yieldInterval && universeBasis.yieldInterval.n
-      ? ` The sampled per-star-yield interval would scale to roughly ` +
-        `<span class="bold-number">${fmtUniverseInteger(universeBasis.yieldInterval.scaleP025.min)}</span> to ` +
-        `<span class="bold-number">${fmtUniverseInteger(universeBasis.yieldInterval.scaleP975.max)}</span> ` +
-        `modelled candidates across the same stellar-count range. `
+      ? ` Combining the 2.5th and 97.5th yield percentiles with the stellar-count endpoints gives ` +
+        `<span class="bold-number">${fmtUniverseCount(universeBasis.yieldInterval.scaleP025.min)}</span> to ` +
+        `<span class="bold-number">${fmtUniverseCount(universeBasis.yieldInterval.scaleP975.max)}</span>. ` +
+        'This combined span is not a 95% confidence interval.'
       : '';
   const sourceLinks =
     `<div class="universe-source-row">` +
@@ -2783,24 +3494,89 @@ function buildUniverseScaleHtml(mode = fermiMode) {
     `</div>`;
 
   return (
-    `<div class="fermi-summary-block">` +
-    `<div class="fermi-summary-label fermi-reveal-item">Universe scale</div>` +
-    `<div class="fermi-summary-copy">` +
-    buildFermiFactHtml(
-      `Observable-universe star-count scaling from the current ${basis.label} uses an order-of-magnitude ` +
-      `stellar-count range of 10<sup>22</sup>~10<sup>24</sup> stars and ${universeBasis.label}. ` +
-      `${universeBasis.note} ` +
-      `This gives roughly ` +
-      `<span class="bold-number" style="color:var(--orange)">${fmtUniverseInteger(minUni)}</span> to ` +
-      `<span class="bold-number" style="color:var(--orange)">${fmtUniverseInteger(maxUni)}</span> ` +
-      `modelled Earth-like candidates in the observable universe, under the model's assumptions. ` +
-      intervalText +
-      `This is not a direct census; it does not model galaxy type, cosmic epoch, metallicity evolution, or low-mass-star uncertainties. ` +
+    `<strong>${population}</strong>` +
+      `<p>Observable-universe star-count scaling for 10<sup>22</sup>–10<sup>24</sup> stars: the ${basis.label} gives roughly ` +
+      `<span class="bold-number">${fmtUniverseCount(minUni)}</span> to ` +
+      `<span class="bold-number">${fmtUniverseCount(maxUni)}</span> ` +
+      `${resultObjects} in the observable universe, under the model's assumptions. ` +
+      intervalText + `</p>` +
+      `<p>${universeBasis.label}. ${universeBasis.note}</p>` +
+      `<p>This illustrative extrapolation is not a direct census. It does not model galaxy type, cosmic epoch, metallicity evolution, or low-mass-star uncertainties.</p>` +
       sourceLinks
-    ) +
-    `</div>` +
-    `</div>`
   );
+}
+
+// The two curves are differential model counts, divided by the input disk-star count.
+// Their areas over radius equal 100% (whole disk) and 100% × N_weighted / N_total (GHZ).
+// Sample points only draw the curves; the exact integrated shares below come from the core.
+function renderRadialGHZProfilePlot(details) {
+  const host = byId('ghz-profile-plot');
+  const caption = byId('ghz-profile-caption');
+  if (!host || !caption || host.clientWidth < 1) return;
+
+  const Rd = Math.max(0.1, pf('adv_scale_length', 2.6));
+  const Rmax = details.supportKpc;
+  const Rin = details.innerKpc;
+  const Rout = details.outerKpc;
+  const metThresh = pf('adv_met_thresh', -1);
+  const R0 = getDistanceObserverRadiusKpc();
+  const support = getStellarDiskSupport();
+  const densityProfile = getActiveGalacticDensityProfile();
+  const supportMass = getStellarDiskMass(support.minKpc, Rmax, Rd);
+  if (!(details.N_total > 0 && supportMass > 0 && Rmax > 0 && [details.N_total, details.N_geometric, details.N_weighted, Rd, Rmax, Rin, Rout, metThresh, supportMass].every(Number.isFinite))) {
+    host.textContent = 'Enter a positive, finite disk-star count and valid radial parameters to draw the profile.';
+    caption.textContent = '';
+    return;
+  }
+
+  const width = Math.min(640, Math.round(host.clientWidth));
+  const height = 244;
+  const left = 42, right = 10, top = 15, bottom = 197;
+  const plotWidth = width - left - right;
+  const plotHeight = bottom - top;
+  const base = R => R < support.minKpc ? 0 : 100 * 2 * Math.PI * R * getStellarSurfaceDensity(R, Rd) / supportMass;
+  const peak = densityProfile ? Math.max(...Array.from({ length: 201 }, (_, i) => base(Rmax * i / 200))) : base(Math.min(Rd, Rmax));
+  const order = Math.pow(10, Math.floor(Math.log10(peak)));
+  const scaledPeak = peak / order;
+  const yTop = (scaledPeak <= 1 ? 1 : scaledPeak <= 2 ? 2 : scaledPeak <= 5 ? 5 : 10) * order;
+  const x = R => left + (R / Rmax) * plotWidth;
+  const y = value => bottom - Math.min(1, value / yTop) * plotHeight;
+  const xy = (R, value) => `${x(R).toFixed(2)} ${y(value).toFixed(2)}`;
+  const weighted = R => base(R) * radialGHZMetallicityWeight(R, metThresh) * radialGHZSupernovaSurvival(R);
+  const diskPath = Array.from({ length: 201 }, (_, i) => {
+    const R = Rmax * i / 200;
+    return `${i ? 'L' : 'M'} ${xy(R, base(R))}`;
+  }).join(' ');
+  const weightedLinePath = Rin < Rout
+    ? Array.from({ length: 101 }, (_, i) => {
+      const R = Rin + (Rout - Rin) * i / 100;
+      return `${i ? 'L' : 'M'} ${xy(R, weighted(R))}`;
+    }).join(' ')
+    : '';
+  const weightedFillPath = weightedLinePath ? `M ${xy(Rin, 0)} ${weightedLinePath.replace(/^M /, 'L ')} L ${xy(Rout, 0)} Z` : '';
+  const ticks = [0, 0.5, 1].map(fraction => {
+    const v = fraction * yTop;
+    const label = v === 0 ? '0' : v >= 1 ? Number(v.toPrecision(3)).toString() : Number(v.toPrecision(2)).toString();
+    return `<line class="ghz-plot-grid" x1="${left}" y1="${y(v).toFixed(2)}" x2="${width - right}" y2="${y(v).toFixed(2)}"/><text class="ghz-plot-tick" x="${left - 7}" y="${(y(v) + 4).toFixed(2)}" text-anchor="end">${label}</text>`;
+  }).join('');
+  const xTicks = Array.from({ length: 5 }, (_, i) => {
+    const R = Rmax * i / 4;
+    const label = Number(R.toFixed(1)).toString();
+    return `<line class="ghz-plot-grid" x1="${x(R).toFixed(2)}" y1="${top}" x2="${x(R).toFixed(2)}" y2="${bottom}"/><text class="ghz-plot-tick" x="${x(R).toFixed(2)}" y="${bottom + 17}" text-anchor="middle">${label}</text>`;
+  }).join('');
+  const observerLine = R0 <= Rmax
+    ? `<line class="ghz-plot-observer" x1="${x(R0).toFixed(2)}" y1="${top}" x2="${x(R0).toFixed(2)}" y2="${bottom}"/>`
+    : '';
+  const desc = `${densityProfile ? densityProfile.label + ' on the modelled 3–20 kpc disk' : 'Illustrative exponential disk from zero to ' + Rmax.toFixed(1) + ' kiloparsecs'}. The fixed GHZ annulus runs from ${Rin.toFixed(1)} to ${Rout.toFixed(1)} kiloparsecs. The observer is at ${R0.toFixed(1)} kiloparsecs. Geometric share ${(100 * details.N_geometric / details.N_total).toFixed(2)} percent; weighted share ${(100 * details.N_weighted / details.N_total).toFixed(2)} percent.`;
+  host.innerHTML = `<svg role="img" aria-labelledby="ghz-plot-title ghz-plot-desc" viewBox="0 0 ${width} ${height}"><title id="ghz-plot-title">Modelled disk and weighted Galactic habitable zone radial profiles</title><desc id="ghz-plot-desc">${desc}</desc>` +
+    `<rect class="ghz-plot-band" x="${x(Rin).toFixed(2)}" y="${top}" width="${(x(Rout) - x(Rin)).toFixed(2)}" height="${plotHeight}"/>` +
+    ticks + xTicks +
+    `<path class="ghz-plot-weighted-fill" d="${weightedFillPath}"/><path class="ghz-plot-disk" d="${diskPath}"/><path class="ghz-plot-weighted" d="${weightedLinePath}"/>` +
+    `<line class="ghz-plot-boundary" x1="${x(Rin).toFixed(2)}" y1="${top}" x2="${x(Rin).toFixed(2)}" y2="${bottom}"/><line class="ghz-plot-boundary" x1="${x(Rout).toFixed(2)}" y1="${top}" x2="${x(Rout).toFixed(2)}" y2="${bottom}"/>` + observerLine +
+    `<text class="ghz-plot-axis-label" x="${(left + plotWidth / 2).toFixed(2)}" y="${height - 5}" text-anchor="middle">Galactocentric radius (kpc)</text></svg>`;
+  const share = n => n === 0 ? '0' : n >= 0.01 ? n.toFixed(2) : n.toExponential(2);
+  caption.textContent = `Fixed ${Rin.toFixed(1)}–${Rout.toFixed(1)} kpc annulus: ${share(100 * details.N_geometric / details.N_total)}% of modelled disk stars lie inside it; the weighted GHZ count is ${share(100 * details.N_weighted / details.N_total)}% of the input total. The radial nearest-distance model reads these boundaries even when the integrator is off, with observer radius R0 = ${R0.toFixed(1)} kpc from the visible distance observer control. The curves describe a static heuristic model, not observed star positions; observational and model uncertainty are not shown.`;
+  if (densityProfile) caption.textContent += ` Applied profile: ${densityProfile.label}. Input total normalizes only the 3–20 kpc disk; the central bulge and halo are excluded. ${densityProfile.transferAssumption} ${densityProfile.validity}`;
 }
 
 function refreshAdvancedInlineNotes() {
@@ -2817,41 +3593,316 @@ function refreshAdvancedInlineNotes() {
   const ghzNote = byId('adv-ghz-result');
   if (ghzNote) {
     const details = computeRadialGHZDetails();
-    ghzNote.textContent =
-      `Computed N_GHZ = ${details.N_GHZ.toLocaleString()} stars / GHZ = ${details.innerKpc.toFixed(1)}~${details.outerKpc.toFixed(1)} kpc`;
+    ghzNote.textContent = getGalacticDensityConfigurationError() || getGalaxyXDiskError(details.outerKpc) ||
+      `Computed N_GHZ = ${fmtN(details.N_GHZ)} weighted stars / GHZ = ${details.innerKpc.toFixed(1)}~${details.outerKpc.toFixed(1)} kpc. ` +
+      `Geometric disk stars in the annulus ${fmtN(details.N_geometric)} (before host-star selection) × metallicity weight ${formatRadialGHZFactor(details.metallicityFactor)} × supernova-survival weight ${formatRadialGHZFactor(details.snSurvivalFactor)} (heuristic model weights).`;
+    renderRadialGHZProfilePlot(details);
   }
+  renderDistanceObserverNote();
+  renderSharedRadialGeometryPointer();
+  renderGalaxyAnnulusSelector();
+}
+
+// The Radial GHZ Integrator card points to the shared radial geometry under Galaxy Settings and
+// repeats its current values, so the integrator's inputs stay visible from the module.
+function renderSharedRadialGeometryPointer() {
+  const target = byId('adv-ghz-shared-values');
+  if (!target) return;
+  const g = getRadialDistanceGeometry();
+  const fmt = (v, digits) => (Number.isFinite(v) ? v.toFixed(digits) : '?');
+  const metThreshold = pf('adv_met_thresh', -1);
+  target.textContent =
+    `${fmt(g.innerKpc, 1)}–${fmt(g.outerKpc, 1)} kpc, R_d ${fmt(pf('adv_scale_length', 2.6), 1)} kpc, [Fe/H] ≥ ${metThreshold < 0 ? '−' + fmt(-metThreshold, 1) : fmt(metThreshold, 1)}`;
+}
+
+// The annulus picture is a view of the existing shared controls, not a second geometry model.
+function renderGalaxyAnnulusSelector() {
+  syncUniverseReferenceControls();
+  const svg = byId('galaxy-annulus-map');
+  if (!svg || typeof svg.setAttribute !== 'function') return;
+  const g = getRadialDistanceGeometry();
+  const profileError = getGalacticDensityConfigurationError() || getGalaxyXDiskError(g.outerKpc);
+  const readout = byId('galaxy-annulus-readout');
+  const note = byId('galaxy-annulus-source-note');
+  const warning = byId('radial-boundary-warning');
+  const shapeError = readRadialShape().error;
+  for (const id of ['adv_scale_length', 'adv_met_thresh']) {
+    const field = byId(id);
+    field?.setAttribute?.('aria-invalid', String(!!shapeError && !field.disabled && (!field.value || !field.validity?.valid)));
+  }
+  if (warning) {
+    warning.hidden = !profileError && !g.reversed;
+    warning.textContent = profileError || (g.reversed ? 'The radii were entered in reverse order. The smaller radius is used as the inner boundary.' : '');
+  }
+  for (const kind of ['inner', 'outer']) {
+    byId(`adv_ghz_${kind}`)?.setAttribute?.('aria-invalid', String(!!profileError && (!shapeError || !!g.error)));
+    const range = byId(`galaxy-annulus-${kind}-range`);
+    if (range) range.disabled = !!g.error;
+  }
+  // Hide only the invalid overlay. Never feed NaN to SVG or draw a fallback ring.
+  for (const part of ['band', 'inner-edge', 'outer-edge', 'inner-handle', 'outer-handle']) {
+    byId(`galaxy-annulus-${part}`)?.setAttribute?.('visibility', g.error ? 'hidden' : 'visible');
+  }
+  if (g.error) {
+    if (readout) readout.textContent = 'Invalid annulus';
+    if (note) note.textContent = g.error;
+    for (const kind of ['inner', 'outer']) {
+      const output = byId(`galaxy-annulus-${kind}-value`);
+      if (output) output.textContent = '—';
+    }
+    if (typeof renderGalacticDataSourceUi === 'function') renderGalacticDataSourceUi();
+    return;
+  }
+  const boundaries = { inner: g.innerKpc, outer: g.outerKpc };
+  const scale = 5;
+  const set = (id, values) => {
+    const node = byId(id);
+    if (node) Object.entries(values).forEach(([name, value]) => node.setAttribute(name, String(value)));
+  };
+  set('galaxy-annulus-band', { r: scale * (g.innerKpc + g.outerKpc) / 2, 'stroke-width': scale * (g.outerKpc - g.innerKpc) });
+  set('galaxy-annulus-inner-edge', { r: scale * g.innerKpc });
+  set('galaxy-annulus-outer-edge', { r: scale * g.outerKpc });
+  ['inner', 'outer'].forEach(kind => {
+    const value = boundaries[kind];
+    const sign = kind === 'inner' ? -1 : 1;
+    const offset = scale * value / Math.sqrt(2);
+    const min = kind === 'inner' ? 0 : Math.min(30, g.innerKpc + 0.1);
+    const max = kind === 'inner' ? Math.min(20, Math.max(0, g.outerKpc - 0.1)) : 30;
+    set(`galaxy-annulus-${kind}-handle`, {
+      transform: `translate(${180 + sign * offset} ${180 + sign * offset})`,
+      'aria-valuenow': value.toFixed(1), 'aria-valuetext': `${value.toFixed(1)} kiloparsecs`,
+      'aria-valuemin': min.toFixed(1), 'aria-valuemax': max.toFixed(1)
+    });
+    const range = byId(`galaxy-annulus-${kind}-range`);
+    if (range) { range.min = String(min); range.max = String(max); range.value = value.toFixed(1); }
+    const output = byId(`galaxy-annulus-${kind}-value`);
+    if (output) output.textContent = value.toFixed(1);
+  });
+  if (readout) readout.textContent = `${g.innerKpc.toFixed(1)}–${g.outerKpc.toFixed(1)} kpc · width ${(g.outerKpc - g.innerKpc).toFixed(1)} kpc`;
+  set('galaxy-annulus-observer', { transform: `translate(${180 + scale * g.observerKpc} 180)` });
+  const radial = getNGHZSource() === 'radial_ghz_integrator';
+  const densityProfile = getActiveGalacticDensityProfile();
+  const scaleControl = byId('adv_scale_length');
+  if (scaleControl) {
+    scaleControl.disabled = !!densityProfile;
+    scaleControl.title = densityProfile ? 'The selected imported profile replaces this exponential scale length.' : '';
+  }
+  const totalLabel = byId('galactic-normalization-label');
+  if (totalLabel) totalLabel.textContent = densityProfile ? 'Assumed stars on the 3–20 kpc disk' : 'Stars on the modelled disk';
+  const modelNote = byId('radial-density-model-note');
+  if (modelNote) modelNote.textContent = densityProfile
+    ? `${densityProfile.label}. The input total is an adopted number of stars on the modelled 3–20 kpc disk, not the survey catalogue total. The published spatial shape is used conditionally; R_d is not used. ${densityProfile.transferAssumption} ${densityProfile.validity}`
+    : 'Computes expected N_GHZ by integrating an exponential stellar disk with 2π R Σ(R) dR. The reference total is normalized over 0–30 kpc, independently of the selected annulus and scale length. No bulge, bar or halo is modelled.';
+  const count = byId('galaxy-annulus-count');
+  if (count) count.checked = radial;
+  if (note) {
+    const current = getEffectiveNGHZ();
+    const selected = isResearchFilterEnabled('N_GHZ');
+    const sourceText = radial
+      ? `This annulus supplies N_GHZ = ${fmtN(current.value)} weighted stars from the radial disk model.`
+      : `N_GHZ = ${fmtN(current.value)} is set by ${getNGHZSource() === 'manual_raw_N_GHZ' ? 'the manual star-count field' : 'Galaxy X scaling'} and stays fixed when the ring moves. Enable the star-count option to integrate this region.`;
+    const selectionNote = selected ? '' : ADV.enabled && ADV.modules.radialGHZ.enabled
+      ? ' The Stars in GHZ card is excluded, but the selected Radial GHZ Integrator supplies the star-count term.'
+      : ' The Stars in GHZ card is excluded, so this count is not currently multiplied into the result.';
+    note.textContent = profileError || `The annulus always updates the shared distance geometry. ${sourceText}${selectionNote}` +
+      (densityProfile ? ` Applied density: ${densityProfile.label}; input total refers to the 3–20 kpc disk. The catalogue inventory is not the normalization.` : '') +
+      ' The galaxy is an AI-generated illustration, not observed star positions.';
+  }
+  if (typeof renderGalacticDataSourceUi === 'function') renderGalacticDataSourceUi();
+}
+
+function selectGalacticDataSource(id) {
+  if (!['gaia', 'vvv', 'twomass', 'apogee'].includes(id)) return null;
+  selectedGalacticDataSource = id;
+  const profile = globalThis.GalacticDensityProfiles?.getProfile(id);
+  const g = getRadialDistanceGeometry();
+  if (profile && !g.error && g.innerKpc >= 3 && g.outerKpc <= 20) {
+    const changed = appliedGalacticDensitySource !== id || !ADV.enabled || !ADV.modules.radialGHZ.enabled;
+    appliedGalacticDensitySource = id;
+    ADV.modules.radialGHZ.enabled = true;
+    ADV.enabled = true;
+    syncAdvancedModuleCardUi('radialGHZ');
+    if (changed) invalidateScenarioResults();
+    refreshAdvancedInlineNotes();
+    renderResearchEquation();
+  } else {
+    renderGalaxyAnnulusSelector();
+  }
+  return getGalacticDataSourceState();
+}
+
+function restoreGalacticReferenceDensity() {
+  const changed = !!appliedGalacticDensitySource;
+  resetGalacticDataSourceSelection();
+  if (changed) invalidateScenarioResults();
+  refreshAdvancedInlineNotes();
+  renderResearchEquation();
+}
+globalThis.selectGalacticDataSource = selectGalacticDataSource;
+globalThis.restoreGalacticReferenceDensity = restoreGalacticReferenceDensity;
+
+function initGalaxyAnnulusSelector() {
+  const svg = byId('galaxy-annulus-map');
+  if (!svg || svg.dataset.annulusBound === 'true') return;
+  svg.dataset.annulusBound = 'true';
+  const writeBoundary = (kind, value) => {
+    if (!Number.isFinite(value)) return;
+    const g = getRadialDistanceGeometry();
+    const inner = kind === 'inner' ? clamp(value, 0, Math.min(20, Math.max(0, g.outerKpc - 0.1))) : g.innerKpc;
+    const outer = kind === 'outer' ? clamp(value, Math.min(30, inner + 0.1), 30) : g.outerKpc;
+    [['adv_ghz_inner', inner], ['adv_ghz_outer', outer]].forEach(([id, number]) => {
+      const field = byId(id);
+      const next = number.toFixed(1);
+      if (field && (field.value === '' || Number(field.value) !== Number(next))) {
+        field.value = next;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    renderGalaxyAnnulusSelector();
+  };
+  ['inner', 'outer'].forEach(kind => {
+    const range = byId(`galaxy-annulus-${kind}-range`);
+    range?.addEventListener('input', () => writeBoundary(kind, Number(range.value)));
+    byId(`galaxy-annulus-${kind}-handle`)?.addEventListener('keydown', event => {
+      const g = getRadialDistanceGeometry();
+      let value = kind === 'inner' ? g.innerKpc : g.outerKpc;
+      if (event.key === 'Home') value = kind === 'inner' ? 0 : g.innerKpc + 0.1;
+      else if (event.key === 'End') value = kind === 'inner' ? Math.min(20, g.outerKpc - 0.1) : 30;
+      else if (['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) {
+        const up = ['ArrowRight', 'ArrowUp', 'PageUp'].includes(event.key);
+        value += (up ? 1 : -1) * (event.shiftKey || event.key.startsWith('Page') ? 1 : 0.1);
+      } else return;
+      event.preventDefault();
+      writeBoundary(kind, value);
+    });
+  });
+  let drag = null;
+  const move = event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX; point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    writeBoundary(drag.kind, Math.hypot(local.x - 180, local.y - 180) / 5);
+    event.preventDefault();
+  };
+  svg.addEventListener('pointerdown', event => {
+    const handle = event.target.closest?.('[data-annulus-boundary]');
+    if (!handle || event.button > 0) return;
+    drag = { kind: handle.dataset.annulusBoundary, pointerId: event.pointerId };
+    handle.focus?.({ preventScroll: true });
+    svg.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  svg.addEventListener('pointermove', move);
+  const stop = event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+    drag = null;
+  };
+  svg.addEventListener('pointerup', stop);
+  svg.addEventListener('pointercancel', stop);
+  svg.addEventListener('lostpointercapture', () => { drag = null; });
+  byId('galaxy-annulus-count')?.addEventListener('change', event => {
+    ADV.modules.radialGHZ.enabled = event.currentTarget.checked;
+    if (!event.currentTarget.checked && isGalaxySettingsEnabled && galaxyScalingMode === 'radial') applyGalaxyScalingModeUI('manual');
+    ADV.enabled = Object.values(ADV.modules).some(module => module.enabled);
+    syncAdvancedModuleCardUi('radialGHZ');
+    invalidateScenarioResults();
+    refreshAdvancedInlineNotes();
+  });
+  renderGalaxyAnnulusSelector();
+}
+
+function refreshRadialDistanceGeometryUi() {
+  renderDistanceObserverNote();
+  if (ADV.modules.radialGHZ.enabled) renderRadialGHZProfilePlot(computeRadialGHZDetails());
+  renderGalaxyAnnulusSelector();
+}
+
+function detectionBoundarySourceLabel(source) {
+  if (source === 'shared_radial_slab') return 'shared radial density and finite disk thickness';
+  if (source === 'active_radial_ghz_boundaries') return 'active adjustable radial GHZ boundaries';
+  if (source === 'milky_way_radial_boundaries') return 'Milky Way radial GHZ reference boundaries';
+  if (source === 'galaxy_radial_count_boundaries') return 'shared radial GHZ boundaries for Galaxy X (transferred Milky Way model)';
+  return 'diameter-scaled annulus proxy for this galaxy';
+}
+
+function getGalaxyXDetectionGeometryNote() {
+  if (getDetectionGeometry().source === 'detection_radial_3d') return 'SETI uses the shared radial density and Galaxy X thickness as a geometric proxy.';
+  return getDetectionGeometry().boundarySource === 'galaxy_diameter_fractions'
+    ? 'The separate uniform 2D detection scenario uses a diameter-scaled annulus proxy.'
+    : 'The separate uniform 2D detection scenario uses the same shared radial annulus as the candidate count, a Milky Way-style transfer without Galaxy X calibration.';
+}
+
+function galaxyXObserverWarning() {
+  const radius = isGalaxySettingsEnabled && rawNumber('galaxy-diameter') / (2 * KPC_TO_LY);
+  const observer = getDistanceObserverRadiusKpc();
+  return radius > 0 && observer > radius
+    ? ` Warning: R0 = ${observer.toFixed(1)} kpc places the observer outside the Galaxy X disk (radius ${radius.toFixed(3)} kpc).`
+    : '';
+}
+
+// States which observer radius and annuli the distance comparisons and detection model use.
+function renderDistanceObserverNote() {
+  const note = byId('distance-observer-note');
+  if (!note) return;
+  const g = getRadialDistanceGeometry();
+  const diskError = getGalaxyXDiskError(g.outerKpc);
+  if (g.error || diskError) {
+    note.textContent = (g.error || 'Radial distances unavailable. ' + diskError) + galaxyXObserverWarning();
+    note.classList.add('distance-observer-warning');
+    return;
+  }
+  const d = getDetectionGeometry();
+  note.textContent =
+    `R0 = ${g.observerKpc.toFixed(1)} kpc is used by the radial and finite comparison distance models and by the separate ${d.source === 'detection_radial_3d' ? 'weighted 3D' : 'uniform 2D'} detection model. ` +
+    `The distance models use the radial GHZ annulus ${g.innerKpc.toFixed(1)}–${g.outerKpc.toFixed(1)} kpc. ` +
+    `Detection uses ${d.innerKpc.toFixed(1)}–${d.outerKpc.toFixed(1)} kpc (${detectionBoundarySourceLabel(d.boundarySource)}). ` +
+    `The 8.0 kpc default is a rounded model reference; GRAVITY Collaboration 2019 measured about 8.18 kpc.` +
+    (g.observerOutsideAnnulus || d.observerOutsideAnnulus ? ' Warning: R0 lies outside at least one annulus, leaving an empty distance gap.' : '') + galaxyXObserverWarning();
+  note.classList.toggle('distance-observer-warning', g.observerOutsideAnnulus || d.observerOutsideAnnulus);
+}
+
+function formatRadialGHZFactor(value) {
+  if (value > 0 && value < 0.0001) return value.toExponential(3);
+  return Number.isFinite(value) ? value.toFixed(4) : '—';
 }
 
 function initAdvancedPanel() {
+  initFilterWorkspaceLayout();
   captureAdvancedControlDefaults();
-  const master = byId('adv-master-toggle');
-
-  master.addEventListener('click', () => {
-    ADV.enabled = !ADV.enabled;
-    master.classList.toggle('enabled', ADV.enabled);
-    byId('adv-options').style.display = ADV.enabled ? 'block' : 'none';
-    invalidateResults();
-    refreshAdvancedInlineNotes();
-  });
+  initGalaxyAnnulusSelector();
+  const options = byId('adv-options');
+  if (options) options.style.display = 'block';
 
   Object.keys(ADV.modules).forEach(key => {
     const toggle = byId('toggle-' + key);
-    const body = byId('body-' + key);
     const header = toggle ? toggle.closest('.adv-module-header') : null;
 
     if (toggle && header) {
-      header.addEventListener('click', () => {
+      syncAdvancedModuleCardUi(key);
+      const toggleModule = () => {
         ADV.modules[key].enabled = !ADV.modules[key].enabled;
-        toggle.classList.toggle('enabled', ADV.modules[key].enabled);
-        body.style.display = ADV.modules[key].enabled ? 'block' : 'none';
+        ADV.enabled = Object.values(ADV.modules).some(module => module.enabled);
+        syncAdvancedModuleCardUi(key);
 
         invalidateResults();
         refreshAdvancedInlineNotes();
+        renderResearchEquation();
 
         if (key === 'ard' && ADV.modules[key].enabled) computeARD();
         if (key === 'temporal' && ADV.modules[key].enabled) computeTemporal();
         if (key === 'sensitivity' && ADV.modules[key].enabled) {
           SENS.render('adv-tornado-container');
+        }
+      };
+      header.addEventListener('click', toggleModule);
+      header.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleModule();
         }
       });
     }
@@ -2903,7 +3954,55 @@ function initAdvancedPanel() {
     });
   }
 
+  if (byId('distance-observer-R')) {
+    byId('distance-observer-R').addEventListener('input', refreshRadialDistanceGeometryUi);
+  }
+
   refreshAdvancedInlineNotes();
+  window.addEventListener('resize', () => {
+    if (ADV.modules.radialGHZ.enabled) renderRadialGHZProfilePlot(computeRadialGHZDetails());
+  });
+  renderResearchEquation();
+}
+
+function syncAdvancedModuleCardUi(key) {
+  const module = ADV.modules[key];
+  const toggle = byId('toggle-' + key);
+  const body = byId('body-' + key);
+  const header = toggle ? toggle.closest('.adv-module-header') : null;
+  if (!module || !toggle || !header) return;
+
+  header.setAttribute('role', 'switch');
+  header.setAttribute('tabindex', '0');
+  header.setAttribute('aria-checked', module.enabled ? 'true' : 'false');
+  header.setAttribute(
+    'aria-label',
+    `${module.enabled ? 'Remove' : 'Add'} ${module.label} ${module.enabled ? 'from' : 'to'} the research model`
+  );
+  header.classList.toggle('filter-selected', module.enabled);
+  toggle.classList.toggle('enabled', module.enabled);
+  if (body) body.style.display = module.enabled ? 'block' : 'none';
+
+  let status = header.querySelector('.adv-module-status');
+  if (!status) {
+    status = document.createElement('span');
+    status.className = 'adv-module-status';
+    const badge = header.querySelector('.adv-module-badge');
+    if (badge && typeof header.insertBefore === 'function') header.insertBefore(status, badge);
+    else header.appendChild(status);
+  }
+  status.textContent = module.enabled ? 'Selected' : 'Add filter';
+}
+
+function initializePrimaryResearchWorkspace() {
+  const primaryFilters = new Set(PRIMARY_RESEARCH_FILTER_IDS);
+  if (typeof RESEARCH_FILTER_DEFINITIONS !== 'undefined') {
+    RESEARCH_FILTER_DEFINITIONS.forEach(definition => {
+      setResearchFilterEnabled(definition.id, primaryFilters.has(definition.id));
+    });
+  }
+  resetAdvancedStateToDefaults();
+  syncResearchFilterUi();
 }
 
 function renderHistory() {
@@ -2911,6 +4010,26 @@ function renderHistory() {
   if (!tbody) return;
 
   const hist = readHistoryStore().items;
+  const compare = byId('history-comparison');
+  if (compare) {
+    const [a, b] = hist.slice(-2);
+    compare.textContent = 'Save two calculations to compare their medians.';
+    if (a && b) {
+      const both = [a, b].every(e => e.resultStage && Number.isFinite(e.mcMedianQ50Raw) && e.mcState === 'current');
+      const comparable = both && a.resultStage === b.resultStage && a.galaxy === b.galaxy &&
+        !a.resultStage.startsWith('exploratory-') && a.mcMedianQ50Raw > 0;
+      const change = comparable ? 100 * (b.mcMedianQ50Raw / a.mcMedianQ50Raw - 1) : null;
+      const terms = e => Array.isArray(e.activeTerms) ? e.activeTerms : [];
+      const added = terms(b).filter(key => !terms(a).includes(key));
+      const removed = terms(a).filter(key => !terms(b).includes(key));
+      compare.textContent = 'Last two runs · ' +
+        (Number.isFinite(change) ? 'Median change: ' + fmtN(change) + '% (' + b.resultUnit + '). ' :
+          'No relative change: a common population, galaxy and positive baseline median are required. ') +
+        (added.length ? 'Added: ' + added.join(', ') + '. ' : '') +
+        (removed.length ? 'Removed: ' + removed.join(', ') + '. ' : '') +
+        'Differences also reflect sampling and changed assumptions.';
+    }
+  }
 
   tbody.innerHTML = '';
 
@@ -2929,8 +4048,8 @@ function renderHistory() {
 
   const shortBasisLabel = basis => {
     switch (basis) {
-      case MONTE_CARLO_BASIS_MODES.presetLocal: return 'Scenario-local';
-      case MONTE_CARLO_BASIS_MODES.modifiedPresetLocal: return 'Modified preset-local';
+      case MONTE_CARLO_BASIS_MODES.presetLocal: return 'Baseline-local';
+      case MONTE_CARLO_BASIS_MODES.modifiedPresetLocal: return 'Research-local';
       case MONTE_CARLO_BASIS_MODES.customInput: return 'Custom input';
       case MONTE_CARLO_BASIS_MODES.globalEnvelope: return 'Global envelope';
       default: return null;
@@ -2943,20 +4062,28 @@ function renderHistory() {
     .forEach(e => {
       const r = document.createElement('tr');
       const distanceText = e.displayedDistanceValue !== null && e.displayedDistanceValue !== undefined
-        ? `${e.displayedDistanceValue} (${e.activeDistanceModel || e.displayedDistanceLabel || 'distance'})`
+        ? `${Number.isFinite(e.displayedDistanceValue) ? fmtN(e.displayedDistanceValue) : e.displayedDistanceValue} ly (${e.activeDistanceModel || e.displayedDistanceLabel || 'distance'})`
         : (e.activeDistanceBasis || e.distance2D || 'N/A');
 
       // Plain text cells.
-      [e.date, e.scenario, e.galaxy].forEach(value => {
+      [e.date, e.scenario, e.galaxy].forEach((value, index) => {
         const cell = document.createElement('td');
         cell.textContent = String(value);
+        if (index === 1 && Number.isFinite(e.moonTiltDependencePercent)) {
+          const assumption = document.createElement('div');
+          assumption.style.fontSize = '10px';
+          assumption.style.color = 'var(--text-dim)';
+          assumption.textContent = `Moon–tilt dependence: ${e.moonTiltDependencePercent}% assumed`;
+          cell.appendChild(assumption);
+        }
         r.appendChild(cell);
       });
 
       // MC q50 cell, with the active engine · basis folded in beneath the value.
       const mcCell = document.createElement('td');
       const mcValue = document.createElement('div');
-      mcValue.textContent = String(e.mcMedianQ50 ?? e.average);
+      mcValue.textContent = String(Number.isFinite(e.mcMedianQ50Raw) ? fmtN(e.mcMedianQ50Raw) : (e.mcMedianQ50 ?? e.average)) +
+        (e.resultUnit ? ' ' + e.resultUnit : '') + (Number.isInteger(e.seed) ? ' · seed ' + e.seed : '');
       mcCell.appendChild(mcValue);
       if (e.mcConfig && e.mcConfig.shortEngineLabel) {
         const method = document.createElement('div');
@@ -2972,7 +4099,8 @@ function renderHistory() {
       r.appendChild(mcCell);
 
       // Remaining plain text cells.
-      [e.ciLow, e.ciHigh, distanceText].forEach(value => {
+      [Number.isFinite(e.mcQ025Raw) ? fmtN(e.mcQ025Raw) : e.ciLow,
+       Number.isFinite(e.mcQ975Raw) ? fmtN(e.mcQ975Raw) : e.ciHigh, distanceText].forEach(value => {
         const cell = document.createElement('td');
         cell.textContent = String(value);
         r.appendChild(cell);
@@ -2981,6 +4109,167 @@ function renderHistory() {
       tbody.appendChild(r);
     });
 }
+
+let fullCalculationInProgress = false;
+
+function getStaticResearchShellHeight() {
+  if (typeof document.querySelector !== 'function') return 0;
+  const staticShell = document.querySelector('.static-research-shell');
+  if (!staticShell || typeof staticShell.getBoundingClientRect !== 'function') return 0;
+  return staticShell.getBoundingClientRect().height || 0;
+}
+
+function scrollToResearchFilters(event) {
+  event?.preventDefault();
+  if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') return;
+  const target = byId('astronomic-filter-grid');
+  if (!target || typeof target.getBoundingClientRect !== 'function') return;
+
+  const targetTop = window.scrollY + target.getBoundingClientRect().top
+    - getStaticResearchShellHeight() - 12;
+  window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+
+  const firstControl = target.querySelector?.('[data-research-filter]');
+  firstControl?.focus?.({ preventScroll: true });
+}
+
+function scrollToCalculationResults() {
+  if (typeof window === 'undefined' || typeof document.querySelector !== 'function') return;
+  if (typeof window.scrollTo !== 'function') return;
+  const target = byId('result-summary-box') || byId('calculation-results-panel') || byId('deterministicResult');
+  if (!target || typeof target.getBoundingClientRect !== 'function') return;
+
+  const shellHeight = getStaticResearchShellHeight();
+  const targetTop = window.scrollY + target.getBoundingClientRect().top - shellHeight - 12;
+  window.scrollTo({
+    top: Math.max(0, targetTop),
+    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  });
+
+  const status = byId('calculation-status');
+  if (status) {
+    const resultWithUnit = line => {
+      const number = line?.querySelector?.('.bold-number');
+      if (!number) return '';
+      const unit = number.nextSibling?.textContent?.replace(/\s+/g, ' ').trim() || '';
+      return `${number.textContent.trim()} ${unit}`.trim();
+    };
+    const deterministic = resultWithUnit(byId('deterministicResult'));
+    const median = simulationCompleted ? resultWithUnit(byId('monteCarloResult')) : '';
+    status.textContent = median
+      ? `Calculation complete. Monte Carlo q50 median: ${median}. Deterministic estimate: ${deterministic}.`
+      : deterministic
+        ? `Calculation complete. Deterministic estimate: ${deterministic}.`
+        : 'Calculation complete. Review the results below.';
+  }
+
+  const heading = typeof target.querySelector === 'function' ? target.querySelector('h2, #deterministicResult') : null;
+  if (heading && typeof heading.focus === 'function') {
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+}
+
+async function runInteractiveSimulation(steps) {
+  const dialog = byId('simulation-dialog');
+  const progress = byId('simulation-progress');
+  const count = byId('simulation-iteration-count');
+  const stop = byId('cancelMonteCarloBtn');
+  let cancelled = false;
+  const cancel = e => { e.preventDefault(); cancelled = true; };
+  stop.addEventListener('click', cancel);
+  dialog.addEventListener('cancel', cancel);
+  try {
+    // The modal keeps the sampled inputs immutable between chunks.
+    dialog.showModal();
+    let step = steps.next();
+    while (!step.done) {
+      const { completed, iterations } = step.value;
+      progress.max = iterations;
+      progress.value = completed;
+      count.textContent = completed.toLocaleString('en-US') + ' / ' + iterations.toLocaleString('en-US') + ' iterations';
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (cancelled) return null;
+      step = steps.next();
+    }
+    return step.value;
+  } finally {
+    steps.return();
+    dialog.close();
+    stop.removeEventListener('click', cancel);
+    dialog.removeEventListener('cancel', cancel);
+  }
+}
+
+async function runFullResearchCalculation() {
+  if (fullCalculationInProgress) return;
+  const invalidPhysics = Object.values(getConditionalPhysicsSnapshot()).find(branch => branch.invalidId);
+  if (invalidPhysics) {
+    const field = byId(invalidPhysics.invalidId);
+    const panel = field?.closest('details');
+    if (panel) panel.open = true;
+    byId('calculation-status').textContent = 'Conditional physics requires probabilities between 0 and 1.';
+    field?.focus();
+    return;
+  }
+  const profileError = getGalacticDensityConfigurationError();
+  if (profileError) {
+    const status = byId('calculation-status');
+    if (status) status.textContent = profileError;
+    renderGalaxyAnnulusSelector();
+    const field = getSimpleGalaxyInputError()
+      ? byId(rawNumber('galaxy-total-stars') >= 1 ? 'galaxy-ghz-fraction' : 'galaxy-total-stars')
+      : getGalaxyXDiskError(readRadialBounds().outerKpc) ? byId('galaxy-diameter') : ['adv_ghz_inner', 'adv_ghz_outer', 'adv_scale_length', 'adv_met_thresh']
+      .map(byId).find(el => el && !el.disabled && (!el.value || !el.validity?.valid)) || byId('adv_ghz_inner');
+    field?.scrollIntoView?.({ block: 'center' });
+    field?.focus?.({ preventScroll: true });
+    return;
+  }
+
+  const inputError = getPopulationInputError();
+  if (inputError) {
+    invalidateResultsOnly(false);
+    byId('calculation-status').textContent = inputError.text;
+    const field = inputError.id && byId(inputError.id);
+    if (field) {
+      const panel = field.closest('details');
+      if (panel) panel.open = true;
+      field.scrollIntoView?.({ block: 'center' });
+      field.focus?.({ preventScroll: true });
+    }
+    return;
+  }
+  const btn = byId('calculateBtn');
+  const warnings = byId('equation-alerts-disclosure');
+  if (warnings && warnings.parentElement === byId('research-equation-panel')) warnings.open = false;
+  fullCalculationInProgress = true;
+  // Keep the focused button in the tab order while a run is in progress.
+  // The in-progress guard above prevents a second calculation.
+  if (btn) btn.setAttribute('aria-busy', 'true');
+  const status = byId('calculation-status');
+  if (status) status.textContent = '';
+
+  try {
+    calculateDeterministic();
+    const job = monteCarloCalculate({ triggeredByUnifiedRun: true });
+    if (job && !(await job)) {
+      invalidateResultsOnly(false);
+      byId('simulation-notice').textContent = 'Simulation cancelled. No samples were saved.';
+      return;
+    }
+    calculateDistanceToNearestPlanet();
+    setTimeout(scrollToCalculationResults, 120);
+  } finally {
+    const release = () => {
+      fullCalculationInProgress = false;
+      if (btn) btn.removeAttribute('aria-busy');
+      byId('loading').style.display = 'none';
+    };
+    if (simulationCompleted) setTimeout(release, 600);
+    else release();
+  }
+}
+window.runFullResearchCalculation = runFullResearchCalculation;
 
 // Auto-fill the GHZ fraction with the MW reference ONLY when the user has not
 // manually edited it, or when the field is currently blank/invalid. This prevents
@@ -2996,30 +4285,34 @@ function maybeInitGhzFraction() {
   }
 }
 
+// The "Monte Carlo details" disclosure is shown only while one of its lines has content. The
+// lines are written from several places, so it follows their DOM state instead.
+const RESULT_MC_DETAIL_IDS = Object.freeze(['monteCarloMedian', 'mcConfigLine', 'mc-details', 'simulationModel', 'robustEnvelopeResult']);
+
+function syncResultMcDisclosure() {
+  const more = byId('result-mc-more');
+  if (!more) return;
+  const hasContent = RESULT_MC_DETAIL_IDS
+    .map(id => byId(id))
+    .some(el => el && el.style.display !== 'none' && el.textContent.trim() !== '');
+  if (more.hidden === hasContent) more.hidden = !hasContent;
+}
+
+function initResultDisclosures() {
+  const more = byId('result-mc-more');
+  if (!more || typeof MutationObserver !== 'function') return;
+  new MutationObserver(syncResultMcDisclosure)
+    .observe(more, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+  syncResultMcDisclosure();
+}
+
 function initBaseEvents() {
-  byId('H2O-toggle').addEventListener('click', () => {
-    isH2OEnabled = !isH2OEnabled;
-    byId('H2O-toggle').classList.toggle('enabled', isH2OEnabled);
-    invalidateScenarioResults();
-  });
-
-  byId('CHNOPS-toggle').addEventListener('click', () => {
-    isCHNOPSEnabled = !isCHNOPSEnabled;
-    byId('CHNOPS-toggle').classList.toggle('enabled', isCHNOPSEnabled);
-    invalidateScenarioResults();
-  });
-
-  byId('complex-life-toggle').addEventListener('click', () => {
-    isComplexLifeEnabled = !isComplexLifeEnabled;
-    byId('complex-life-toggle').classList.toggle('enabled', isComplexLifeEnabled);
-    invalidateScenarioResults();
-  });
-
-  byId('x-toggle').addEventListener('click', () => {
-    isXEnabled = !isXEnabled;
-    byId('x-toggle').classList.toggle('enabled', isXEnabled);
-    invalidateScenarioResults();
-  });
+  initIntroductionDropdownLayout();
+  initResearchFilterControls();
+  initAdaptiveWorkspace();
+  initParameterCalibrations();
+  initResultDisclosures();
+  byId('choose-filters-link')?.addEventListener('click', scrollToResearchFilters);
 
   byId('enable-galaxy-settings').addEventListener('click', () => {
     if (!isGalaxySettingsEnabled) {
@@ -3041,20 +4334,28 @@ function initBaseEvents() {
     }
 
     invalidateResultsOnly();
+    refreshRadialDistanceGeometryUi();
   });
 
-  ['galaxy-diameter', 'galaxy-thickness', 'galaxy-earth-distance'].forEach(id => {
-    byId(id).addEventListener('input', () => invalidateResultsOnly());
+  ['galaxy-diameter', 'galaxy-thickness'].forEach(id => {
+    byId(id).addEventListener('input', () => {
+      invalidateResultsOnly();
+      if (id === 'galaxy-diameter') refreshRadialDistanceGeometryUi();
+    });
   });
 
   const galaxyTotalStarsEl = byId('galaxy-total-stars');
-  if (galaxyTotalStarsEl) galaxyTotalStarsEl.addEventListener('input', () => invalidateResultsOnly());
+  if (galaxyTotalStarsEl) galaxyTotalStarsEl.addEventListener('input', () => {
+    invalidateResultsOnly();
+    renderGalaxyAnnulusSelector();
+  });
 
   const galaxyGhzFractionEl = byId('galaxy-ghz-fraction');
   if (galaxyGhzFractionEl) {
     galaxyGhzFractionEl.addEventListener('input', () => {
       galaxyGhzFractionTouched = true;
       invalidateResultsOnly();
+      renderGalaxyAnnulusSelector();
     });
   }
 
@@ -3067,21 +4368,17 @@ function initBaseEvents() {
         maybeInitGhzFraction();
       }
       invalidateResultsOnly();
+      refreshRadialDistanceGeometryUi();
     });
   });
 
-  byId('calculateBtn').addEventListener('click', () => {
-    calculateDeterministic();
-  });
-
-  byId('monteCarloBtn').addEventListener('click', () => {
-    invalidateResults(false, false);
-    monteCarloCalculate();
-  });
-
-  byId('whereAreTheyBtn').addEventListener('click', () => {
-    calculateDistanceToNearestPlanet();
-  });
+  const calculateBtn = byId('calculateBtn');
+  if (calculateBtn) {
+    calculateBtn.addEventListener('click', () => {
+      byId('simulation-notice').textContent = '';
+      runFullResearchCalculation();
+    });
+  }
 
   if (byId('fermi-mode-mc')) {
     byId('fermi-mode-mc').addEventListener('click', () => {
@@ -3120,12 +4417,16 @@ function initBaseEvents() {
     });
   });
 
-  ['detection-L', 'detection-f_tx'].forEach(id => {
+  byId('detection-geometry')?.addEventListener('change', () => {
+    renderDistanceObserverNote();
+    refreshDetectionControls();
+  });
+  ['detection-L', 'detection-H', 'detection-f_tx'].forEach(id => {
     const el = byId(id);
     if (!el) return;
 
     el.addEventListener('input', () => {
-      syncDetectionPresetUi();
+      refreshDetectionControls();
     });
 
     el.addEventListener('change', () => {
@@ -3205,8 +4506,31 @@ function initBaseEvents() {
     renderHistory();
   });
 
+  const universeTail = byId('fermi-tail');
+  universeTail?.addEventListener('input', event => {
+    if (event.target.id === 'universe-card-stars') updateUniverseTotal(event.target);
+  });
+  universeTail?.addEventListener('click', event => {
+    if (event.target.id !== 'universe-card-reset') return;
+    const editor = byId('universe-card-stars');
+    editor.value = String(MW_TOTAL_STARS);
+    updateUniverseTotal(editor);
+  });
   document.querySelectorAll('input, select').forEach(el => {
-    if (el.id === 'detection-L' || el.id === 'detection-f_tx') return;
+    if (el.hasAttribute?.('data-workspace-only')) return;
+    if (el.hasAttribute?.('data-galaxy-annulus-control')) return;
+    // Counterfactual diagnostics do not edit the model or stale completed runs.
+    if (el.hasAttribute?.('data-galaxy-diagnostic-control')) return;
+    if (el.id === 'galaxy-earth-distance') return; // Export-only metadata for Galaxy X.
+    if (el.id === 'detection-L' || el.id === 'detection-H' || el.id === 'detection-f_tx' || el.id === 'detection-geometry') return;
+    if (el.id === 'universe-total-stars') {
+      el.addEventListener('input', () => updateUniverseTotal(el));
+      return;
+    }
+    if (el.id === 'universe-denominator') {
+      el.addEventListener('change', () => invalidateResultsOnly());
+      return;
+    }
     if (el.id === 'monteCarloChartFormat') return;
     if (
       el.id === 'monte-carlo-seed-mode' ||
@@ -3222,14 +4546,15 @@ function initBaseEvents() {
       el.id !== 'mc-basis-mode' &&
       el.id !== 'correlation-model' &&
       el.id !== 'robust-bounds' &&
+      !el.hasAttribute?.('data-statistics-control') &&
       el.id !== 'galaxy-preset' &&
       el.id !== 'model-radial' &&
       el.id !== 'model-2d' &&
       el.id !== 'model-3d-disk' &&
       el.id !== 'model-3d-sphere' &&
+      el.id !== 'distance-observer-R' &&
       el.id !== 'galaxy-diameter' &&
       el.id !== 'galaxy-thickness' &&
-      el.id !== 'galaxy-earth-distance' &&
       el.id !== 'galaxy-total-stars' &&
       el.id !== 'galaxy-ghz-fraction' &&
       el.name !== 'galaxy-scaling-mode' &&
@@ -3243,27 +4568,100 @@ function initBaseEvents() {
     }
   });
 
+  byId('result-model-scope-link')?.addEventListener('click', event => {
+    const target = byId('galaxy-model-diagnostics');
+    if (!target) return;
+    event.preventDefault();
+    target.open = true;
+    if (typeof renderGalacticModelDiagnostics === 'function') renderGalacticModelDiagnostics();
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.querySelector('summary')?.focus({ preventScroll: true });
+  });
+
   syncDetectionPresetUi();
   updateMonteCarloSeedControlState();
   window.addEventListener('load', updateShareButtons);
 }
 
 window.addEventListener('load', () => {
-  if (sfCanvas && sfCtx) {
-    resizeSF();
-
-    window.addEventListener('resize', () => {
-      resizeSF();
-    });
-  }
-
   initCharts();
   initAdvancedPanel();
   initBaseEvents();
   if (typeof initAccessibilityHelpers === 'function') initAccessibilityHelpers();
   updateShareButtons();
   loadPreset('kepler');
+  initializePrimaryResearchWorkspace();
+  initWorkspaceTools();
 });
+
+function initWorkspaceTools() {
+  const view = byId('workspace-view');
+  if (!view) return;
+  const reset = byId('reset-dialog');
+  byId('resetAllBtn').addEventListener('click', () => {
+    reset.returnValue = 'keep';
+    reset.showModal();
+  });
+  reset.addEventListener('close', () => {
+    if (reset.returnValue !== 'reset' || fullCalculationInProgress) return;
+    // Start from the same document without a shared configuration or scroll anchor.
+    const clean = new URL(location.href);
+    clean.hash = '';
+    clean.search = '';
+    history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+    if (location.search) location.replace(clean.href);
+    else {
+      if (location.hash) history.replaceState(null, '', clean.href);
+      location.reload();
+    }
+  });
+  byId('calibrationCsvBtn').addEventListener('click', exportCalibrationCsv);
+  const updateView = () => document.body.classList.toggle('basic-view', view.value === 'basic');
+  view.addEventListener('change', updateView);
+  byId('complete-model').addEventListener('click', () => {
+    const missing = getCurrentResultSemantics().missingFilters || [];
+    missing.forEach(id => setResearchFilterEnabled(id, true));
+    syncResearchFilterUi();
+    invalidateScenarioResults();
+    byId('calculateBtn').focus({ preventScroll: true });
+  });
+  document.querySelectorAll('.workspace-nav a').forEach(link => link.addEventListener('click', event => {
+    const target = byId(link.hash.slice(1));
+    if (!target) return;
+    event.preventDefault();
+    if (target.id === 'adv-panel') { view.value = 'research'; updateView(); }
+    const top = window.scrollY + target.getBoundingClientRect().top - getStaticResearchShellHeight() - 12;
+    window.scrollTo({ top, behavior: 'instant' });
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }));
+  const uploader = byId('workspace-import');
+  const importButton = byId('workspace-import-button');
+  importButton.addEventListener('click', () => uploader.click());
+  uploader.addEventListener('change', async () => {
+    const file = uploader.files[0];
+    if (!file) return;
+    const status = byId('workspace-import-status');
+    byId('workspace-import-name').textContent = file.name;
+    importButton.disabled = true;
+    status.textContent = 'Reading settings…';
+    try {
+      if (file.size > 8000000) throw new Error('Use a settings snapshot under 8 MB, not raw samples.');
+      const snapshot = JSON.parse(await file.text())?.workspace;
+      restoreWorkspaceSettings(snapshot);
+      status.textContent = 'Settings restored. Choose Calculate to recompute results.' +
+        (snapshot.draftFields?.length ? ' Unfinished inputs: ' + snapshot.draftFields.join(', ') + '.' : '');
+    } catch (error) {
+      const reason = error instanceof SyntaxError ? 'The file is not valid JSON.'
+        : error instanceof DOMException ? 'The file could not be read.' : error.message;
+      status.textContent = 'Cannot restore settings. ' + reason;
+    } finally {
+      uploader.value = '';
+      importButton.disabled = false;
+    }
+  });
+}
 
 function setTheme(theme) {
   const isLight = theme === 'light';
@@ -3274,68 +4672,35 @@ function setTheme(theme) {
   if (optWhite) optWhite.classList.toggle('active', isLight);
   if (optBlack) optBlack.classList.toggle('active', !isLight);
   if (line) line.classList.toggle('is-right', !isLight);
-  const logo = document.getElementById('site-logo');
-  if (logo) {
-    if (isLight) {
-      if (!logo.dataset.darkSrc) logo.dataset.darkSrc = logo.src;
-      logo.src = 'https://github.com/jerseroman/are-we-alone-in-the-universe/blob/main/assets/images/LogoWhSh.webp?raw=true';
-    } else {
-      if (logo.dataset.darkSrc) logo.src = logo.dataset.darkSrc;
-    }
-  }
 }
 window.addEventListener('load', function() { setTheme('light'); });
 
-function renderSobolPanel(result) {
+function renderSobolPanel(result, unavailableReason = '') {
   const panel = byId('sobol-panel');
   const barsEl = byId('sobol-bars');
   const noteEl = byId('sobol-note');
   const nLabel = byId('sobol-N-label');
   if (!panel || !barsEl) return;
 
-  if (!result) { panel.style.display = 'none'; return; }
+  for (const selector of ['.sobol-intro', '.sobol-legend']) {
+    const section = panel.querySelector?.(selector);
+    if (section) section.style.display = result ? '' : 'none';
+  }
+  if (!result) {
+    barsEl.innerHTML = '';
+    if (noteEl) noteEl.textContent = unavailableReason;
+    if (nLabel) nLabel.textContent = '';
+    panel.style.display = unavailableReason ? 'block' : 'none';
+    return;
+  }
 
   panel.style.display = 'block';
-  if (nLabel) nLabel.textContent = result.N_samples + ' base samples / ' + result.activeIds.length + ' uncertain params';
-
-  // Bryson η⊕ direct mode: the three factorized occurrence factors are bypassed and η⊕ is a
-  // fixed, non-sampled direct term. Make the panel say so explicitly. These IDs are surfaced
-  // to the user as f_rocky / f_HZ (matching the occurrence-card banner wording).
-  const isDirectOccurrence = result.occurrenceMode === 'eta_earth_direct';
-  const etaFixed = Number(result.etaEarthBryson).toFixed(3);
-  const bypassDisplay = { N_p_star: 'N_p_star', f_composition: 'f_rocky', f_orbit: 'f_HZ' };
-  const bypassedIds = result.bypassedIds || [];
-  const bypassedNames = bypassedIds.map(function(id){ return bypassDisplay[id] || id; }).join(', ');
+  const designs = result.designs || 1;
+  if (nLabel) nLabel.textContent = `${designs} × ${result.N_samples} base pairs / ${result.activeIds.length} uncertain inputs`;
 
   const subheadingEl = byId('sobol-subheading');
   if (subheadingEl) {
-    subheadingEl.textContent = isDirectOccurrence
-      ? '  / Sensitivity Analysis — post-η⊕ factors only · Sobol / Saltelli 2010; η⊕ fixed at ' + etaFixed + ' in this run.'
-      : '  / Sensitivity Analysis (Sobol / Saltelli 2010)';
-  }
-
-  const modeStatusEl = byId('sobol-mode-status');
-  if (modeStatusEl) {
-    if (isDirectOccurrence) {
-      modeStatusEl.style.display = 'block';
-      modeStatusEl.innerHTML = '<strong style="color:var(--text-bright);">Active occurrence mode:</strong> Bryson η⊕ direct replacement. ' +
-        'η⊕ = ' + etaFixed + ' is fixed. ' + bypassedNames + ' are bypassed and excluded from Sobol indices. ' +
-        result.activeIds.length + ' sampled parameters included.';
-    } else {
-      modeStatusEl.style.display = 'none';
-      modeStatusEl.innerHTML = '';
-    }
-  }
-
-  const excludedEl = byId('sobol-excluded-note');
-  if (excludedEl) {
-    if (isDirectOccurrence) {
-      excludedEl.style.display = 'block';
-      excludedEl.innerHTML = 'Excluded from this Sobol run: ' + bypassedNames + ' — bypassed by η⊕; η⊕ — fixed direct term, not sampled.';
-    } else {
-      excludedEl.style.display = 'none';
-      excludedEl.innerHTML = '';
-    }
+    subheadingEl.textContent = '  / Sensitivity Analysis (Sobol / Saltelli 2010)';
   }
 
 
@@ -3356,46 +4721,30 @@ function renderSobolPanel(result) {
         '<div class="sobol-bar-S" style="width:' + sW + '%;height:6px;"></div>' +
         '<div class="sobol-bar-T" style="width:' + tW + '%;height:6px;margin-top:0;"></div>' +
       '</div>' +
-      '<div class="sobol-bar-meta">S₁ ' + S.toFixed(3) + '<br>T<sub>i</sub> ' + T.toFixed(3) + '</div>' +
+      '<div class="sobol-bar-meta">S₁ ' + (result.indices[id].rawS ?? S).toFixed(3) + '<br>T<sub>i</sub> ' + T.toFixed(3) + '</div>' +
     '</div>';
+  }
+  if (result.designs) {
+    const interval = v => v ? '[' + v.map(x => x.toFixed(3)).join(', ') + ']' : 'unavailable';
+    html += '<details class="statistical-options"><summary>95% numerical intervals by input</summary>' +
+      '<p>Approximate t intervals across designs for the mean indices. The paired percentile bootstrap resamples only design 1 and describes that single design.</p>' +
+      sorted.map(id => {
+        const row = result.indices[id], boot = row.bootstrapFirstDesign;
+        return `<p><strong>${SENS_LABELS[id] || id}</strong> · S₁ ${interval(row.first95)} · T ${interval(row.total95)}<br>Bootstrap (${boot.valid}/${boot.requested} valid): S₁ ${interval(boot.first)} · T ${interval(boot.total)}</p>`;
+      }).join('') + '</details>';
   }
   barsEl.innerHTML = html;
 
   if (noteEl) {
-    const sumS = result.activeIds.reduce(function(acc, id){ return acc + result.indices[id].S; }, 0);
-    const topId = sorted[0];
-    const topName = SENS_LABELS[topId] || topId;
-    const topT = result.indices[topId].T;
-    const topS = result.indices[topId].S;
-
-    
-    let interp = '';
-    if (topT > 0.5) {
-      interp = '<strong style="color:var(--text-bright);">Key finding: "' + topName + '" dominates the result.</strong> ' +
-        'Changing this one parameter moves the final number of planets more than all other parameters combined. ' +
-        'This means the biggest scientific uncertainty in your model is not the astrophysics - it is this single assumption. ';
-      if (topT - topS > 0.1) {
-        interp += 'It also interacts strongly with other parameters (green bar larger than blue), meaning its effect is amplified or suppressed depending on the values of other factors. ';
-      }
-    } else if (sorted.length >= 2) {
-      const second = SENS_LABELS[sorted[1]] || sorted[1];
-      interp = '<strong style="color:var(--text-bright);">The result is sensitive to multiple parameters.</strong> ' +
-        '"' + topName + '" and "' + second + '" are the most influential. ' +
-        'Improving the scientific estimates for these two would reduce the overall uncertainty most effectively. ';
-    }
-
-    if (sumS > 1.0) {
-      interp += '<span style="color:var(--yellow);">Note: the sum of direct effects (' + sumS.toFixed(2) + ') exceeds 1.0 - a known artifact when one parameter is so dominant that the statistical estimator becomes noisy with finite samples. The ranking is still reliable; the absolute values are approximate.</span> ';
-    } else if (sumS < 0.85) {
-      interp += 'The sum of direct effects (' + sumS.toFixed(2) + ') is below 1 - this means a significant portion of the total variance comes from <em>interactions between parameters</em>, not from any single parameter acting alone. ';
-    }
-
-    const totalEvals = result.N_samples * (2 + result.activeIds.length);
-    const techDetail = isDirectOccurrence
-      ? result.N_samples + ' base samples / ' + totalEvals + ' model evaluations / ' + result.activeIds.length + ' sampled parameters; ' + bypassedIds.length + ' occurrence factors bypassed by η⊕; η⊕ fixed, not sampled.'
-      : result.N_samples + ' base samples / ' + totalEvals + ' total model evaluations / ' + result.activeIds.length + ' uncertain parameters included.';
-    interp += '<br><span style="font-size:9px;opacity:.7;">Technical: Saltelli 2010 estimator / ' + techDetail + '</span>';
-    noteEl.innerHTML = interp;
+    const top = result.indices[sorted[0]];
+    const topName = SENS_LABELS[sorted[0]] || sorted[0];
+    const totalEvals = designs * result.N_samples * (2 + result.activeIds.length);
+    noteEl.innerHTML =
+      `Largest estimated total effect: <strong>${topName}</strong> (T = ${top.T.toFixed(3)}, approximate Monte Carlo SE ${top.seT.toFixed(3)}). ` +
+      'This ranking is conditional on the independent input distributions and may change with the sample. ' +
+      'The standard error measures simulation noise, not uncertainty in the physical assumptions or the ranking itself. ' +
+      'Finite-sample estimates can fall outside [0, 1]; negative estimates are printed but have zero bar length. ' +
+      `<br>Saltelli estimates: ${designs * result.N_samples} independent base pairs, ${totalEvals} model evaluations.`;
   }
 }
 window.renderSobolPanel = renderSobolPanel;
@@ -3405,6 +4754,11 @@ function renderTemporalNtPanel() {
   const wrap = byId('nt-chart-svg-wrap');
   const meta = byId('nt-meta');
   if (!panel || !wrap) return;
+  const stage = getCurrentResultSemantics();
+  if (!stage.exoEarthStage || !stage.galaxyScoped || isGalaxySettingsEnabled) {
+    panel.style.display = 'none';
+    return;
+  }
   panel.style.display = 'block';
 
   const nt = computeTemporalNt();
@@ -3478,39 +4832,88 @@ function renderTemporalNtPanel() {
 
   
   svg += '<text x="' + scX(T_min_met / 2).toFixed(1) + '" y="' + (padT + innerH + 18).toFixed(1) + '" text-anchor="middle" fill="rgba(224,92,92,0.65)" font-size="5.5">pre-met.</text>';
-  svg += '<text x="' + scX((T_complex + T_gal) / 2).toFixed(1) + '" y="' + (padT + innerH + 18).toFixed(1) + '" text-anchor="middle" fill="rgba(78,204,163,0.65)" font-size="5.5">bio. window</text>';
+  svg += '<text x="' + scX((T_complex + T_gal) / 2).toFixed(1) + '" y="' + (padT + innerH + 18).toFixed(1) + '" text-anchor="middle" fill="rgba(78,204,163,0.65)" font-size="5.5">later epoch</text>';
 
   
   svg += '<text x="' + (padL + innerW / 2).toFixed(1) + '" y="' + H + '" text-anchor="middle" fill="#6b7280" font-size="6">Time since galaxy formation (Gyr)</text>';
-  svg += '<text x="8" y="' + (padT + innerH / 2).toFixed(1) + '" text-anchor="middle" fill="#6b7280" font-size="6" transform="rotate(-90 8 ' + (padT + innerH / 2).toFixed(1) + ')">Cum. N fraction</text>';
+  svg += '<text x="8" y="' + (padT + innerH / 2).toFixed(1) + '" text-anchor="middle" fill="#6b7280" font-size="6" transform="rotate(-90 8 ' + (padT + innerH / 2).toFixed(1) + ')">Model fraction</text>';
   svg += '</svg>';
 
   wrap.innerHTML = svg;
 
   if (meta) {
-    const headStart = Math.max(0, T_gal - 4.6 - T_complex).toFixed(1);
-    meta.innerHTML =
-      '<span class="nt-pill">N fraction at Sun\'s birth: ' + (fracAtSun * 100).toFixed(0) + '%</span>' +
-      '<span class="nt-pill">Fraction before bio. window: ' + (fracAtComplex * 100).toFixed(0) + '%</span>' +
-      '<span class="nt-pill">Potential head start: ~' + headStart + ' Gyr</span>' +
-      '<span class="nt-pill" style="color:var(--text-dim);">Sources: Lineweaver 2004 / Madau &amp; Dickinson 2014</span>';
+    meta.textContent = 'Illustrative cumulative fraction at solar birth: ' + (fracAtSun * 100).toFixed(0) +
+      '% · Before the assumed ' + T_complex.toFixed(1) + ' Gyr marker: ' + (fracAtComplex * 100).toFixed(0) + '%.';
   }
+}
+
+function buildDetectionGeometryDiagram(result) {
+  if (result.is_external_reference || !result.detection_geometry) return '';
+  const g = result.detection_geometry;
+  if (![g.innerKpc, g.outerKpc, g.observerKpc, result.H, result.horizon_fraction].every(Number.isFinite) || !(g.outerKpc > g.innerKpc)) return '';
+  const scale = Math.min(84 / g.outerKpc, 316 / (g.outerKpc + Math.max(g.outerKpc, g.observerKpc)));
+  const cx = 20 + g.outerKpc * scale;
+  const cy = 104;
+  const observerX = cx + g.observerKpc * scale;
+  const reach = Math.min(result.H / KPC_TO_LY, g.maxDistanceKpc) * scale;
+  const weighted3d = g.source === 'detection_radial_3d';
+  const overlapPct = (result.horizon_fraction * 100).toLocaleString('en-US', { minimumSignificantDigits: 2, maximumSignificantDigits: 3 });
+  const source = detectionBoundarySourceLabel(g.boundarySource);
+  const title = 'Assumed H search reach and Galactic Habitable Zone overlap';
+  const description = `${weighted3d ? 'Projection of weighted 3D disk' : 'Uniform projected 2D annulus'} from ${g.innerKpc.toFixed(2)} to ${g.outerKpc.toFixed(2)} kiloparsecs, observer at ${g.observerKpc.toFixed(2)} kiloparsecs, independently assumed H reach ${Math.round(result.d_horizon).toLocaleString('en-US')} light-years. ${weighted3d ? 'Weighted 3D fraction' : 'Exact area overlap'} ${overlapPct} percent.`;
+  return `<figure class="det-geometry-figure">
+    <svg class="det-geometry-svg" viewBox="0 0 360 208" role="img" aria-labelledby="det-geometry-title det-geometry-desc" preserveAspectRatio="xMidYMid meet">
+      <title id="det-geometry-title">${title}</title><desc id="det-geometry-desc">${description}</desc>
+      <defs><mask id="det-annulus-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="208">
+        <circle cx="${cx.toFixed(3)}" cy="${cy}" r="${(g.outerKpc * scale).toFixed(3)}" fill="white" />
+        <circle cx="${cx.toFixed(3)}" cy="${cy}" r="${(g.innerKpc * scale).toFixed(3)}" fill="black" />
+      </mask></defs>
+      <rect width="360" height="208" class="det-geometry-ring" mask="url(#det-annulus-mask)" />
+      <circle cx="${observerX.toFixed(3)}" cy="${cy}" r="${reach.toFixed(3)}" class="det-geometry-overlap" mask="url(#det-annulus-mask)" />
+      <circle cx="${cx.toFixed(3)}" cy="${cy}" r="${(g.outerKpc * scale).toFixed(3)}" class="det-geometry-boundary" />
+      <circle cx="${cx.toFixed(3)}" cy="${cy}" r="${(g.innerKpc * scale).toFixed(3)}" class="det-geometry-boundary" />
+      <circle cx="${observerX.toFixed(3)}" cy="${cy}" r="${reach.toFixed(3)}" class="det-geometry-horizon" />
+      <circle cx="${cx.toFixed(3)}" cy="${cy}" r="3" class="det-geometry-centre" />
+      <circle cx="${observerX.toFixed(3)}" cy="${cy}" r="4" class="det-geometry-observer" />
+    </svg>
+    <figcaption class="det-geometry-caption">
+      <strong>${overlapPct}%</strong> ${weighted3d ? 'of the weighted 3D population lies inside the reach sphere. The diagram is a projection.' : 'of the modelled GHZ annulus lies inside the assumed reach circle.'}
+      <span>Inner / outer radius: ${g.innerKpc.toFixed(2)} / ${g.outerKpc.toFixed(2)} kpc. Observer: ${g.observerKpc.toFixed(2)} kpc.</span>
+      <span class="det-geometry-key"><i class="det-key-ring"></i> GHZ annulus <i class="det-key-overlap"></i> intersection <i class="det-key-reach"></i> assumed reach <i class="det-key-observer"></i> observer</span>
+      <small>${weighted3d ? 'Weighted 3D scenario' : 'Projected uniform 2D scenario'} · ${source}. H is independent of L and is not a calibrated survey boundary.</small>
+    </figcaption>
+  </figure>`;
 }
 
 function renderDetectionPanel() {
   const panel = byId('detection-panel');
   const resultsEl = byId('detection-results');
+  const quickEl = byId('detection-quick-result');
   if (!panel || !resultsEl) return;
 
   if (!simulationCompleted) { panel.style.display = 'none'; return; }
   panel.style.display = 'block';
 
   const basis = getDetectionPanelBasis();
+  const basisSemantics = typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics()
+    : { nounPlural: 'model outputs', objectPlural: 'model outputs' };
+  const basisNoun = basisSemantics.nounPlural;
+  const detectSemantics = typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics({ detectable: true })
+    : { headline: 'Expected sources with a signal arriving now inside H', nounPlural: 'modelled signal sources' };
   const r = computeDetectionFilter(basis.count);
   if (!r) {
-    resultsEl.innerHTML = '<div style="font-size:11px;color:var(--text-dim);">Run Monte Carlo first to enable detection estimates.</div>';
+    if (quickEl) quickEl.innerHTML = '';
+    const applicability = typeof getDetectionApplicability === 'function' ? getDetectionApplicability() : { applicable: true };
+    resultsEl.innerHTML = simulationCompleted && !applicability.applicable
+      ? `<div class="detection-not-applicable" role="status" style="font-size:11px;color:var(--text-dim);">${escapeHtml(applicability.reason + galaxyXObserverWarning())}</div>`
+      : '<div style="font-size:11px;color:var(--text-dim);">No valid population or signal geometry is available.</div>';
     return;
   }
+  const mcMixture = typeof computeDetectionMixtureForCurrentRun === 'function'
+    ? computeDetectionMixtureForCurrentRun()
+    : null;
 
   const gaugePct = Math.min(100, r.p_detect_pct).toFixed(2);
   const detectionLinkColor = 'var(--detection-link)';
@@ -3520,108 +4923,170 @@ function renderDetectionPanel() {
   const detectionCardStyle = 'background:var(--detection-card-bg);border:1px solid var(--detection-card-border);border-radius:6px;padding:10px 12px;';
   const gaugeColor = r.p_detect_pct > 50 ? detectionPositiveColor : r.p_detect_pct > 2 ? detectionCautionColor : detectionWarningColor;
   const pDetStr = fmtPct(r.p_detect_pct);
+  const boundarySource = r.detection_geometry?.boundarySource;
+  const weighted3d = r.detection_geometry?.source === 'detection_radial_3d';
+  const geometryContext = r.is_external_reference
+    ? 'Geometry: this external target uses an Earth-reference H distance gate; no internal GHZ overlap is calculated.'
+    : weighted3d
+    ? 'Geometry: the chosen radial density and environmental weights are integrated over the shared annulus and ' + fmtN(r.detection_geometry.thicknessLy) + ' ly disk thickness. Signal geometry remains at central values across population samples.'
+    : boundarySource === 'milky_way_radial_boundaries'
+    ? 'Geometry: Milky Way detection and distance comparisons both use the radial annulus ' +
+        r.detection_geometry.innerKpc.toFixed(2) + '–' + r.detection_geometry.outerKpc.toFixed(2) +
+        ' kpc (defaults 7–9). Edit the boundaries under Galaxy Settings → Shared radial geometry; enabling the Radial GHZ Integrator also recalculates the candidate count.'
+    : boundarySource === 'active_radial_ghz_boundaries'
+    ? 'Geometry: detection uses the active adjustable radial GHZ annulus. Its boundaries also affect the modelled candidate count.' +
+        (galaxyName === 'Milky Way (MW)' ? '' : ' For Galaxy X this is a transferred Milky Way-style model, not a calibrated galaxy-specific GHZ.')
+    : boundarySource === 'galaxy_radial_count_boundaries'
+    ? 'Geometry: Galaxy X radial count mode uses the same shared annulus for the candidate count and detection. This transfers a Milky Way-style model; the entered galaxy diameter does not calibrate it.'
+    : 'Geometry: detection uses a diameter-scaled annulus proxy for this galaxy, not a published GHZ boundary for it.';
+  const mixQuantiles = Array.isArray(mcMixture?.probability_quantiles) ? mcMixture.probability_quantiles : [];
+  const mixQ025 = mixQuantiles.find(q => q.level === 0.025)?.probability;
+  const mixQ975 = mixQuantiles.find(q => q.level === 0.975)?.probability;
+  const mixRangeAvailable = Number.isFinite(mixQ025) && Number.isFinite(mixQ975);
+  if (quickEl) {
+    const mixtureAvailable = mcMixture && Number.isFinite(mcMixture.p_at_least_one_mc_mixture);
+    quickEl.innerHTML =
+      '<div class="det-quick-title">Signal arrival / scenario result</div>' +
+      '<div class="det-quick-grid">' +
+        '<div class="det-quick-cell"><span>Expected signals arriving now inside H</span><strong>' + fmtN(r.N_det) + '</strong></div>' +
+        '<div class="det-quick-cell"><span>P at selected ' + (basis.mode === 'mc' ? 'MC q50' : 'DT') + ' count</span><strong>' + pDetStr + '</strong></div>' +
+        (mixtureAvailable
+          ? '<div class="det-quick-cell"><span>P averaged over current MC run</span><strong>' +
+              fmtPct(100 * mcMixture.p_at_least_one_mc_mixture) + '</strong></div>'
+          : '') +
+      '</div>' +
+      '<p>Selected count: ' + escapeHtml(basis.label) + '. ' +
+        (mixtureAvailable ? 'MC average uses ' + mcMixture.sample_count.toLocaleString('en-US') + ' valid counts from the current Monte Carlo run.' : '') +
+      '</p>' +
+      (mixRangeAvailable
+        ? '<div class="det-quick-range"><span>Central 95% sampled model range for P</span><strong>' +
+            fmtPct(100 * mixQ025) + '–' + fmtPct(100 * mixQ975) + '</strong></div>'
+        : '') +
+      '<p class="det-quick-geometry">' + geometryContext + galaxyXObserverWarning() + '</p>' +
+      '<p>Conditional on user-supplied f<sub>tx</sub>, L, H and uniform emission starts; not a survey forecast. ' +
+        '<a href="#detection-results">See calculation and assumptions ↓</a></p>';
+  }
+  const nearestArriving = r.d_nearest_arriving ?? r.d_nearest_det;
+  const pArrivingExists = r.p_arriving_exists ?? r.p_active_exists;
+  const effectiveTemporalPct = r.is_external_reference
+    ? r.p_temporal_pct
+    : (r.mean_arrival_probability_within_H === null ? null : 100 * r.mean_arrival_probability_within_H);
+  const timingValue = effectiveTemporalPct === null ? 'N/A (no GHZ area inside H)' : fmtPct(effectiveTemporalPct);
+  const timingLabel = r.is_external_reference
+    ? 'p_arrive(d_Earth)'
+    : (r.timing_factor_constant ? 'L / T_galaxy' : 'mean p_arrive(d) inside H');
+  const timingExplanation = r.is_external_reference
+    ? 'The arrival chance is evaluated at the target galaxy’s Earth distance. Uniform episode starts are an assumption; the source need not still be emitting.'
+    : (effectiveTemporalPct === null
+      ? 'No part of the modelled GHZ lies inside H, so the average arrival chance within reach is undefined.'
+      : r.timing_factor_constant
+      ? 'With one continuous L-year episode and uniform start times, L / galaxy age is the exact arrival chance throughout this annulus. The source need not still be emitting.'
+      : 'For this very large galaxy, light-travel time changes the arrival chance across the annulus. This is the spatial mean of p_arrive(d) inside H, computed from the distance-dependent integral.');
 
   
   var verdictText = '';
   var verdictColor = gaugeColor;
-  if (r.p_detect_pct >= 50) {
-    verdictText = 'Under these assumptions, at least one active detectable transmitter is more likely than not within the current detection range right now.';
+  if (r.N_det === 0) {
+    verdictText = 'No signals are expected inside H at the selected count and settings. The corresponding probability is zero.';
+  } else if (r.p_detect_pct >= 50) {
+    verdictText = 'Under these scenario assumptions, the probability of at least one signal arriving now from inside H is at least 50%.';
   } else if (r.p_detect_pct >= 5) {
-    verdictText = 'There is a meaningful but not dominant model probability for at least one active detectable transmitter within range today. Increasing L (civilisation longevity) would raise this significantly.';
+    verdictText = 'The model assigns a moderate probability to at least one signal arriving now from inside H. L changes the timing factor; H changes the search-area factor.';
   } else if (r.p_detect_pct >= 0.1) {
-    verdictText = 'The probability is low. Even if many modelled Earth-like candidates exist, the timing and distance constraints make an overlapping active detectable transmitter rare under these settings.';
+    verdictText = 'The model probability is low: the assumed timing and search-reach factors leave few of the ' + basisNoun + ' contributing signals in this scenario.';
   } else {
-    verdictText = 'The probability is extremely low - consistent with the silence we observe. Most potentially inhabited planets are either too far away, or their transmission window does not overlap with ours.';
+    verdictText = 'The model probability is very low under these priors and geometry. This number alone cannot explain or test observational non-detections.';
   }
 
-  const distanceBarrierValue = r.is_external_reference && Number.isFinite(r.earth_distance)
-    ? (r.earth_distance < 1e6
-        ? Math.round(r.earth_distance).toLocaleString() + ' light-years'
-        : (r.earth_distance / 1e6).toFixed(2) + ' million light-years')
-    : r.d_horizon.toLocaleString() + ' light-years';
+  const distanceBarrierValue = 'H = ' + Math.round(r.H).toLocaleString('en-US') + ' light-years';
   const distanceBarrierCopy = r.is_external_reference && Number.isFinite(r.earth_distance)
-    ? 'The target galaxy is about <strong>' + (r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString() : (r.earth_distance / 1e6).toFixed(2) + ' million') + ' light-years</strong> away. Unless <strong>L</strong> exceeds that Earth-reference distance, no signal from it can reach us yet.'
-    : 'Maximum range from which a signal sent <strong>' + r.L.toLocaleString() + ' years ago</strong> could reach us today.';
+    ? 'The target galaxy is about <strong>' + (r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString('en-US') : (r.earth_distance / 1e6).toFixed(2) + ' million') + ' light-years</strong> away. The search-reach gate is zero unless the independent <strong>H</strong> setting exceeds that distance.'
+    : 'Independently assumed reach for the modelled signal and receiver. The finite annulus calculation caps the effective geometric radius at ' + r.d_horizon.toLocaleString('en-US') + ' light-years; H is not determined by L or calibrated to a survey.';
   const withinRangeCopy = r.is_external_reference
-    ? fmtHuman(r.N_within) + ' transmitter-bearing worlds in this target galaxy currently inside the Earth-reach window'
-    : fmtHuman(r.N_within) + ' transmitter-bearing worlds within this range';
-  const combinedResultCopy = r.is_external_reference
-    ? '= (' + fmtHuman(r.N_planets) + ' modelled Earth-like candidates × f_tx ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + ') × range gate × ' + fmtPct(r.p_temporal_pct)
-    : '= (' + fmtHuman(r.N_planets) + ' modelled Earth-like candidates × f_tx ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + ') × area fraction × ' + fmtPct(r.p_temporal_pct);
+    ? fmtHuman(r.N_within) + ' expected transmitter-bearing candidates in this target galaxy inside the assumed H reach'
+    : fmtHuman(r.N_within) + (weighted3d ? ' expected transmitter-bearing candidates inside the 3D reach sphere' : ' expected transmitter-bearing candidates inside the exact observer-centred GHZ overlap');
+  const combinedResultCopy = effectiveTemporalPct === null
+    ? '= 0 because the assumed H reach does not overlap the GHZ annulus'
+    : r.is_external_reference
+    ? '= (' + fmtHuman(r.N_planets) + ' ' + basisNoun + ' × f_tx ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + ') × range gate × ' + fmtPct(effectiveTemporalPct)
+    : '= (' + fmtHuman(r.N_planets) + ' ' + basisNoun + ' × f_tx ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + (weighted3d ? ') × weighted 3D fraction × ' : ') × exact overlap fraction × ') + fmtPct(effectiveTemporalPct);
   const formulaCopy = r.is_external_reference
-    ? 'Formula: N̂ = (N<sub>Earth-like</sub> × f<sub>tx</sub> × range-gate) × (L / T<sub>galaxy</sub>)<br>P(≥1) = 1 − e<sup>−N̂</sup><br>'
-    : 'Formula: N̂ = (N<sub>Earth-like</sub> × f<sub>tx</sub> × A<sub>horizon</sub> / A<sub>GHZ</sub>) × (L / T<sub>galaxy</sub>)<br>P(≥1) = 1 − e<sup>−N̂</sup><br>';
+    ? 'Formula: N̂ = (N<sub>model</sub> × f<sub>tx</sub> × assumed H range-gate) × p<sub>arrive</sub>(d<sub>Earth</sub>)<br>P(≥1 signal arriving now) = 1 − e<sup>−N̂</sup><br>'
+    : weighted3d
+    ? 'Formula: N̂ = N<sub>model</sub> × f<sub>tx</sub> × ∫₀ᴴ p<sub>arrive</sub>(d) dF₃ᴅ(d)<br>P(≥1 signal arriving now) = 1 − e<sup>−N̂</sup><br>'
+    : 'Formula: N̂ = (N<sub>model</sub> × f<sub>tx</sub> / |GHZ annulus|) × ∫<sub>H reach ∩ GHZ</sub> p<sub>arrive</sub>(d) dA<br>P(≥1 signal arriving now) = 1 − e<sup>−N̂</sup><br>';
   const geometryFactor = r.is_external_reference
-    ? (r.N_within > 0 ? 1 : 0)
-    : (r.N_tx_total > 0 ? Math.max(0, Math.min(1, r.N_within / r.N_tx_total)) : 0);
-  const geometryFactorLabel = r.is_external_reference ? 'range gate' : 'area fraction';
+    ? Number(r.H >= r.earth_distance)
+    : r.horizon_fraction;
+  const geometryFactorLabel = r.is_external_reference ? 'range gate' : weighted3d ? 'weighted 3D fraction' : 'exact overlap fraction';
   const geometryFactorText = r.is_external_reference
-    ? (geometryFactor > 0 ? '1 / within light-travel reach' : '0 / outside light-travel reach')
+    ? (geometryFactor > 0 ? '1 / inside assumed H reach' : '0 / outside assumed H reach')
     : (geometryFactor > 0 ? fmtPct(geometryFactor * 100) : '0%');
   const rawExpectedText = fmtN(r.N_det);
   const basisCopy =
     '<div style="font-size:9.5px;color:var(--text-dim);margin-bottom:8px;line-height:1.45;">' +
       'Count basis: <strong style="color:var(--text-bright);">' + basis.label + '</strong> ' +
       '<span style="opacity:.78;">(' + basis.note + ')</span> / ' +
-      '<span class="bold-number">' + fmtHuman(basis.count) + '</span> modelled Earth-like candidates.' +
+      '<span class="bold-number">' + fmtHuman(basis.count) + '</span> ' + basisNoun + '.' +
     '</div>';
 
   resultsEl.innerHTML =
     basisCopy +
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:12px;">' +
+    buildDetectionGeometryDiagram(r) +
+    '<div class="det-step-grid">' +
       '<div style="' + detectionCardStyle + '">' +
-        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 0 / Civilisation prior</div>' +
+        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 0 / Transmitter prior</div>' +
         '<div style="font-size:11px;font-weight:700;color:var(--text-bright);">f_tx = ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + '</div>' +
-        '<div style="font-size:9.5px;color:var(--text-dim);margin-top:3px;">Only this share of modelled Earth-like candidates is assumed to ever produce a detectable transmitter.</div>' +
+        '<div style="font-size:9.5px;color:var(--text-dim);margin-top:3px;">This share of the active model output (' + basisNoun + ') is assumed ever to produce the modelled signal type. Search reach H is separate.</div>' +
         '<div style="font-size:10px;color:' + detectionLinkColor + ';font-weight:700;margin-top:5px;">' + fmtHuman(r.N_tx_total) + ' transmitter-bearing worlds in the modelled system</div>' +
       '</div>' +
       '<div style="' + detectionCardStyle + '">' +
-        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 1 / Distance barrier</div>' +
+        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 1 / Assumed search reach H</div>' +
         '<div style="font-size:11px;font-weight:700;color:var(--text-bright);">' + distanceBarrierValue + '</div>' +
         '<div style="font-size:9.5px;color:var(--text-dim);margin-top:3px;">' + distanceBarrierCopy + '</div>' +
         '<div style="font-size:10px;color:' + detectionLinkColor + ';font-weight:700;margin-top:5px;">' + withinRangeCopy + '</div>' +
       '</div>' +
       '<div style="' + detectionCardStyle + '">' +
-        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 2 / Timing barrier</div>' +
-        '<div style="font-size:11px;font-weight:700;color:var(--text-bright);">' + fmtPct(r.p_temporal_pct) + '</div>' +
-        '<div style="font-size:9.5px;color:var(--text-dim);margin-top:3px;">Temporal-overlap probability for a transmitter-bearing world <strong>right now</strong> - L ÷ galaxy age. This model-derived timing factor does not include f_tx, which separately represents whether a planet ever produces a detectable transmitter.</div>' +
-        '<div style="font-size:10px;color:' + detectionPositiveColor + ';font-weight:700;margin-top:5px;">Both barriers multiply together →</div>' +
+        '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Step 2 / Arrival-time overlap</div>' +
+        '<div style="font-size:11px;font-weight:700;color:var(--text-bright);">' + timingValue + '</div>' +
+        '<div style="font-size:9.5px;color:var(--text-dim);margin-top:3px;">' + timingExplanation + '</div>' +
+        '<div style="font-size:10px;color:' + detectionPositiveColor + ';font-weight:700;margin-top:5px;">Reach and timing factors multiply →</div>' +
       '</div>' +
     '</div>' +
     (function(){
       var distLabel, distSub;
-      var distTitle = 'Nearest-detectable distance scale';
+      var distTitle = r.is_external_reference ? 'Earth-reference distance gate' : 'Nearest arriving-signal source / conditional mean';
       var formatLy = function(value) {
         if (!Number.isFinite(value)) return '∞ light-years';
         if (value < 100) return value.toFixed(1) + ' light-years';
-        if (value < 1e6) return Math.round(value).toLocaleString() + ' light-years';
+        if (value < 1e6) return Math.round(value).toLocaleString('en-US') + ' light-years';
         return (value / 1e6).toFixed(2) + ' million light-years';
       };
       var subPoissonWarning = r.N_det < 1
-        ? '<div style="font-size:9.2px;color:var(--text-dim);margin-top:5px;line-height:1.35;"><strong>Sub-Poisson regime:</strong> fewer than one active detectable transmitter is expected on average inside the current detection horizon. Non-detection is therefore the statistically dominant outcome, although the Poisson probability is not zero.</div>'
+        ? '<div style="font-size:9.2px;color:var(--text-dim);margin-top:5px;line-height:1.35;"><strong>Mean below one:</strong> the expected count in the assumed scenario window is below one. P(0) = ' + fmtPct(Math.exp(-r.N_det) * 100) + '; P(at least one) can still exceed 50% when the mean exceeds ln 2.</div>'
         : '';
       if (r.is_external_reference && Number.isFinite(r.earth_distance)) {
         if (r.nearest_beyond_horizon) {
           distLabel = '-';
-          distSub = 'The target galaxy sits about ' + (r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString() + ' light-years' : (r.earth_distance / 1e6).toFixed(2) + ' million light-years') + ' away, which is beyond the current detection horizon set by L. No signal from it can have reached us yet.';
+          distSub = 'The target galaxy sits about ' + (r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString('en-US') + ' light-years' : (r.earth_distance / 1e6).toFixed(2) + ' million light-years') + ' away, beyond the independently assumed H search reach. The model gate is zero; this is not a physical light-travel limit.';
         } else {
-          distLabel = r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString() + ' light-years' : (r.earth_distance / 1e6).toFixed(2) + ' million light-years';
+          distLabel = r.earth_distance < 1e6 ? Math.round(r.earth_distance).toLocaleString('en-US') + ' light-years' : (r.earth_distance / 1e6).toFixed(2) + ' million light-years';
           distSub = r.N_det >= 1
-            ? 'Once the Earth-distance barrier is crossed, any active detectable transmitter in this target galaxy would still be seen from roughly this intergalactic distance.'
-            : 'The target galaxy is finally within light-travel range, but the overlap probability is still low because the temporal window remains restrictive.';
+            ? 'The target galaxy is inside assumed H reach. This does not establish that a real survey could observe its signals.'
+            : 'The target galaxy is inside assumed H reach, but the timing factor leaves a low model probability.';
         }
-      } else if (!Number.isFinite(r.d_nearest_det) || r.N_det < 1e-9) {
+      } else if (!Number.isFinite(nearestArriving)) {
         distLabel = '-';
-        distSub = 'Too few expected active detectable transmitters to estimate a nearest-detectable distance scale. Try increasing L or the number of planets.';
+        distSub = 'The model expects no arriving signal under these settings, so a nearest-source distance is undefined.';
       } else {
-        var d = r.d_nearest_det;
+        var d = nearestArriving;
         distLabel = formatLy(d);
         if (r.nearest_beyond_horizon) {
-          distTitle = 'Equivalent Poisson scale beyond horizon';
-          distLabel = formatLy(d) + ' <span style="font-size:10px;font-weight:400;color:' + detectionWarningColor + ';">(horizon: ' + formatLy(r.d_horizon) + ')</span>';
-          distSub = 'This is the equivalent Poisson nearest-detectable distance scale, not a literal source. Because it exceeds the current detection horizon, fewer than one active detectable transmitter is expected on average inside the current horizon. It is also not the light-travel time used by the waiting-time estimate.';
+          distTitle = 'Conditional mean beyond assumed reach';
+          distLabel = formatLy(d) + ' <span style="font-size:10px;font-weight:400;color:' + detectionWarningColor + ';">(H reach: ' + formatLy(r.d_horizon) + ')</span>';
+          distSub = 'Mean distance to the nearest source whose signal arrives now anywhere on the finite annulus, given at least one such source exists (P = ' + fmtExistencePct(pArrivingExists, true) + '). This mean exceeds H; it is not a located source or a light-travel waiting time.';
         } else {
-          distSub = 'The nearest-detectable transmitter distance scale is about ' + formatLy(d) + ' within the current detection horizon of ' + formatLy(r.d_horizon) + '.';
+          distSub = 'Mean distance to the nearest source whose signal arrives now anywhere on the finite annulus, given at least one such source exists (P = ' + fmtExistencePct(pArrivingExists, true) + '). The mean is within H, but this is not a located source.';
         }
       }
       return '<div style="' + detectionCardStyle + 'border-left:3px solid ' + detectionPositiveColor + ';margin-bottom:8px;">' +
@@ -3631,33 +5096,51 @@ function renderDetectionPanel() {
         subPoissonWarning +
         '<div style="font-size:8.5px;color:var(--text-dim);margin-top:4px;opacity:.7;">' + (r.is_external_reference
           ? 'For external galaxies this is treated as an Earth-reference distance gate, not an internal GHZ nearest-neighbour gap.'
-          : 'd̄ = Γ(3/2) / (ρ<sub>det</sub>/π)<sup>½</sup>, ρ<sub>det</sub> = N̂<sub>det</sub> / A<sub>horizon</sub> (spatial density within the observer-centred detection area)') + '</div>' +
+          : weighted3d ? 'Finite weighted 3D Poisson disk: distance is conditional on at least one arriving source in the whole disk; probability uses the reach sphere.'
+          : 'Finite 2D Poisson annulus: d̄ = E[D | at least one arriving-signal source on the full GHZ]. The reported probability uses only the exact area inside H.') + '</div>' +
       '</div>';
     })() +
     '<div style="' + detectionCardStyle + 'border-left:3px solid ' + gaugeColor + ';margin-bottom:10px;">' +
-      '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Combined result / Poisson mean of detectable transmitters now</div>' +
+      '<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-dim);margin-bottom:4px;">Combined result / ' + detectSemantics.headline + '</div>' +
       '<div style="font-size:16px;font-weight:800;color:' + gaugeColor + ';">' + fmtHuman(r.N_det) + '</div>' +
       '<div style="font-size:9.5px;color:var(--text-dim);margin-top:2px;">' + combinedResultCopy + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px;margin-top:7px;font-size:9.2px;color:var(--text-dim);">' +
-        '<span><strong style="color:var(--text-bright);">N<sub>Earth-like</sub></strong> = ' + fmtHuman(r.N_planets) + '</span>' +
+        '<span><strong style="color:var(--text-bright);">N<sub>model</sub></strong> = ' + fmtHuman(r.N_planets) + ' ' + basisNoun + '</span>' +
         '<span><strong style="color:var(--text-bright);">f<sub>tx</sub></strong> = ' + r.f_tx.toFixed(4).replace(/\.?0+$/, '') + '</span>' +
         '<span><strong style="color:var(--text-bright);">' + geometryFactorLabel + '</strong> = ' + geometryFactorText + '</span>' +
-        '<span><strong style="color:var(--text-bright);">L / T<sub>galaxy</sub></strong> = ' + fmtPct(r.p_temporal_pct) + '</span>' +
+        '<span><strong style="color:var(--text-bright);">' + timingLabel + '</strong> = ' + timingValue + '</span>' +
         '<span><strong style="color:var(--text-bright);">N̂</strong> = ' + rawExpectedText + '</span>' +
       '</div>' +
       '<div style="font-size:9px;color:var(--text-dim);margin-top:6px;line-height:1.45;">N̂ is an expected value, not a counted object. If N̂ is far below 1, the calculator displays the inverse form "1 in X" to make the small Poisson mean readable.</div>' +
     '</div>' +
-    '<div style="margin-bottom:6px;font-size:10px;font-weight:700;color:var(--text-dim);">Probability of at least one active transmitter existing within detection range right now:</div>' +
+    '<div style="margin-bottom:6px;font-size:10px;font-weight:700;color:var(--text-dim);">Conditional model probability of at least one signal arriving now from inside H:</div>' +
     '<div class="det-gauge">' +
       '<div class="det-gauge-track"><div class="det-gauge-fill" style="width:' + gaugePct + '%;background:' + gaugeColor + ';"></div></div>' +
       '<div class="det-gauge-label" style="color:' + gaugeColor + ';">' + pDetStr + '</div>' +
     '</div>' +
+    (mcMixture && Number.isFinite(mcMixture.p_at_least_one_mc_mixture)
+      ? '<div class="det-mixture-card" aria-label="Monte Carlo signal-arrival probability comparison">' +
+          '<div class="det-mixture-title">Count uncertainty / two model summaries</div>' +
+          '<div class="det-mixture-values">' +
+            '<div><span>At selected ' + escapeHtml(basis.label) + '</span><strong>' + pDetStr + '</strong></div>' +
+            '<div><span>Average across ' + mcMixture.sample_count.toLocaleString('en-US') + ' MC counts</span><strong>' +
+              fmtPct(100 * mcMixture.p_at_least_one_mc_mixture) + '</strong></div>' +
+          '</div>' +
+          '<p>Each sampled count N<sub>i</sub> gets its own Poisson probability, then those probabilities are averaged. ' +
+            'f<sub>tx</sub>, L and H stay fixed. The sampled count spread represents model assumptions, not an observational posterior or a calibrated survey chance.</p>' +
+          (mixRangeAvailable
+            ? '<div class="det-mixture-interval"><span>Central 95% sampled model range for conditional P</span><strong>' +
+                fmtPct(100 * mixQ025) + '–' + fmtPct(100 * mixQ975) +
+                '</strong><small>Endpoints transform the MC count q2.5 and q97.5 with the same fixed f<sub>tx</sub>, L and H. This is a sampled model interval, not a confidence interval from observations.</small></div>'
+            : '') +
+        '</div>'
+      : '') +
     '<div style="font-size:10.5px;color:var(--text-dim);margin-top:10px;line-height:1.65;border-top:1px solid var(--border);padding-top:8px;">' +
       verdictText +
-      ' <span style="opacity:.7;">Try changing <strong>L</strong> above - even a tenfold increase can shift the result by orders of magnitude.</span>' +
+      ' <span style="opacity:.7;">Change <strong>L</strong> and <strong>H</strong> separately to inspect timing and search-area sensitivity.</span>' +
     '</div>' +
     '<div style="font-size:8.5px;color:var(--text-dim);margin-top:6px;opacity:.65;line-height:1.6;">' +
       formulaCopy +
-      '<span style="color:' + detectionCautionColor + ';opacity:.9;">⚠ f<sub>tx</sub> is user-supplied. This panel is now explicit about the civilisation prior instead of silently assuming that every Earth-like planet eventually transmits.</span>' +
+      '<span style="color:' + detectionCautionColor + ';opacity:.9;">⚠ f<sub>tx</sub>, L and H are user-supplied assumptions. This is not an empirically calibrated survey-detection probability.</span>' +
     '</div>';
 }

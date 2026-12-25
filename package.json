@@ -1,6 +1,6 @@
 {
   "name": "are-we-alone-in-the-universe",
-  "version": "2.18.0",
+  "version": "2.22.0",
   "description": "Static browser-based Earth-like planet calculator for transparent astrobiological scenario modelling.",
   "private": true,
   "repository": {
@@ -9,6 +9,7 @@
   },
   "license": "AGPL-3.0-only",
   "scripts": {
+    "start": "node tools/local-server.mjs",
     "verify": "node tools/verify-static-site.mjs",
     "build:standalone": "node tools/generate-standalone-html.mjs",
     "test:canonical-sync": "node tools/test-canonical-sync.mjs",
@@ -26,11 +27,30 @@
     "test:state-transition:deep": "node tools/test-state-transition-coherence.mjs --deep",
     "test:preset-state-reset": "node tools/test-preset-state-reset.mjs",
     "test:calibration": "node tools/test-calibration-markers.mjs",
+    "test:factor-overlap": "node tools/test-factor-overlap.mjs",
+    "test:equation-consistency": "node tools/test-equation-consistency.mjs",
+    "test:exceedance-series": "node tools/test-exceedance-series.mjs",
+    "test:doc-consistency": "node tools/test-doc-consistency.mjs",
+    "test:radial-ghz": "node tools/test-radial-ghz.mjs",
+    "test:galactic-density": "node tools/test-galactic-density-profiles.mjs",
+    "test:galactic-diagnostics": "node tools/test-galactic-model-diagnostics.mjs",
+    "test:browser:galactic-diagnostics": "node tools/test-browser-galactic-diagnostics.mjs",
+    "test:browser:galactic-data": "node tools/test-browser-galaxy-data-sources.mjs",
+    "test:comparison-distance": "node tools/test-comparison-distance.mjs",
+    "test:detection-geometry": "node tools/test-detection-geometry.mjs",
+    "test:distance-applicability": "node tools/test-distance-applicability.mjs",
+    "test:introduction-content": "node tools/test-introduction-content.mjs",
+    "test:browser:distance-applicability": "node tools/test-browser-distance-applicability.mjs",
+    "test:repairs": "node tools/test-numerical-repairs.mjs && node tools/test-science-repairs.mjs",
+    "test:220": "node tools/test-physics-220.mjs && node tools/test-space-220.mjs && node tools/test-statistics-220.mjs",
+    "test:browser": "node tools/run-browser-tests.mjs tools/test-browser-exceedance.mjs tools/test-browser-layers.mjs tools/test-browser-inpage.mjs tools/test-browser-results-overview.mjs tools/test-browser-detection-stage.mjs tools/test-browser-controls.mjs tools/test-browser-distance-observer.mjs tools/test-browser-comparison-distance.mjs tools/test-browser-shared-geometry.mjs tools/test-browser-moon-tilt-dependence.mjs tools/test-browser-galaxy-annulus.mjs tools/test-browser-filter-overlaps.mjs tools/test-browser-galaxy-data-sources.mjs tools/test-browser-galactic-diagnostics.mjs tools/test-browser-distance-applicability.mjs tools/test-browser-geometry-fermi-repairs.mjs tools/test-browser-workspace-repairs.mjs tools/test-browser-release-220.mjs tools/test-browser-layout-222.mjs tools/test-browser-universe-222.mjs",
     "test:source-links": "node tools/test-visible-source-links.mjs",
     "test:biogeo-sources": "node tools/test-bio-geophysical-sources.mjs",
     "test:absolute": "node tools/test-absolute-deep-audit.mjs",
     "test:deep": "npm run test:state-transition:deep",
-    "test:all": "npm run verify && npm run test:canonical-sync && npm run check:syntax && npm run test:numerics && npm run test:strings && npm run test:standalone-export && npm run test:presets && npm run test:montecarlo && npm run test:pessimist-mc && npm run test:scenario-coherence && npm run test:universe-scale && npm run test:state-transition:core && npm run test:preset-state-reset && npm run test:calibration && npm run test:source-links && npm run test:biogeo-sources",
+    "test:221": "node tools/test-statistics-221.mjs && node tools/test-space-221.mjs && node tools/test-state-221.mjs && node tools/test-methods-221.mjs",
+    "test:2211": "node tools/test-locale-2211.mjs && node tools/test-history-2211.mjs",
+    "test:all": "npm run verify && npm run test:canonical-sync && npm run check:syntax && npm run test:numerics && npm run test:strings && npm run test:standalone-export && npm run test:presets && npm run test:montecarlo && npm run test:pessimist-mc && npm run test:scenario-coherence && npm run test:universe-scale && npm run test:state-transition:core && npm run test:preset-state-reset && npm run test:calibration && npm run test:source-links && npm run test:biogeo-sources && npm run test:factor-overlap && npm run test:equation-consistency && npm run test:exceedance-series && npm run test:doc-consistency && npm run test:radial-ghz && npm run test:galactic-density && npm run test:galactic-diagnostics && npm run test:comparison-distance && npm run test:detection-geometry && npm run test:distance-applicability && npm run test:introduction-content && npm run test:repairs && npm run test:220 && npm run test:221 && npm run test:2211",
     "audit:vvuq:smoke": "node tools/vvuq-audit/run-vvuq-audit.mjs --mode smoke",
     "audit:vvuq:10h": "node tools/vvuq-audit/run-vvuq-audit.mjs --mode 10h --hours 10 --slice-minutes 5",
     "audit:vvuq:24h": "node tools/vvuq-audit/run-vvuq-audit.mjs --mode 24h --hours 24 --slice-minutes 5",
@@ -65,6 +85,13 @@
     "audit:vvuq:extended:smoke": "node tools/vvuq-audit/run-extended-rotating-24h.mjs --hours 24 --slice-minutes 0.08 --max-slices 1 --skip-preflight --live"
   },
   "devDependencies": {
-    "c8": "^11.0.0"
+    "c8": "^11.0.0",
+    "playwright": "^1.62.0"
+  },
+  "overrides": {
+    "test-exclude@8.0.0": {
+      "glob": "^14.0.9",
+      "minimatch": "^11.0.23"
+    }
   }
 }

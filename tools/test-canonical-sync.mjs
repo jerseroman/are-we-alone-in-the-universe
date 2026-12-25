@@ -11,10 +11,13 @@ const root = path.resolve(__dirname, '..');
 
 const sourceFiles = [
   'src/scientific-parameters.js',
+  'src/apogee-imig2025-data.js',
+  'src/galactic-density-profiles.js',
   'src/calculator-core.js',
   'src/charts.js',
   'src/share.js',
   'src/accessibility.js',
+  'src/galaxy-observations.js',
   'src/app.js'
 ];
 

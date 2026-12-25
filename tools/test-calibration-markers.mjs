@@ -86,11 +86,11 @@ for (const badge of badges) {
 }
 
 const labelBadgePattern =
-  /<label>\s*([^<]+?)\s*<span\b(?=[^>]*\bclass=["'][^"']*\bcalibration-badge\b[^"']*["'])([^>]*)>(LC|LI|MS|MP)<\/span>\s*<\/label>/gi;
+  /<label\b[^>]*>((?:(?!<\/label>)[\s\S])*?)<span\b(?=[^>]*\bclass=["'][^"']*\bcalibration-badge\b[^"']*["'])([^>]*)>(LC|LI|MS|MP)<\/span>\s*<\/label>/gi;
 const labelBadges = new Map();
 const labelBadgeAttrs = new Map();
 for (const match of html.matchAll(labelBadgePattern)) {
-  const label = match[1].replace(/\s+/g, ' ').trim();
+  const label = textContent(match[1]);
   labelBadges.set(label, match[3]);
   labelBadgeAttrs.set(label, match[2]);
 }
@@ -117,7 +117,7 @@ const expectedBadgeByLabel = new Map([
   ['f_spin_climate (M-host)', 'MS'],
   ['Moon boost factor', 'MS'],
   ['P_rocky_true', 'LI'],
-  ['Total stars in galaxy', 'LI'],
+  ['Stars on the modelled disk', 'LI'],
   ['Scale length (kpc)', 'LI'],
   ['Inner GHZ boundary (kpc)', 'LI'],
   ['Outer GHZ boundary (kpc)', 'LI'],
@@ -141,7 +141,7 @@ for (const [label, expected] of expectedBadgeByLabel) {
 const expectedMainBadgeByLabel = new Map([
   ['Stars in GHZ', 'LI'],
   ['Sun-like Stars (f_⊙)', 'LI'],
-  ['Old Enough Stars (f_age)', 'LC'],
+  ['Old Enough Stars (f_age)', 'LI'],
   ['Planets per Star (N_p)', 'LI'],
   ['Rocky Planets (f_rocky)', 'LI'],
   ['Habitable Zone (f_HZ)', 'LI'],
@@ -192,7 +192,7 @@ const expectedModuleBadgeCounts = new Map([
 for (const [badge, expectedCount] of expectedModuleBadgeCounts) {
   const actualCount = [...expectedBadgeByLabel.keys()].filter(label => labelBadges.get(label) === badge).length;
   if (actualCount !== expectedCount) {
-    fail(`Module ${badge} badge count changed: expected ${expectedCount}, got ${actualCount}.`);
+    fail(`Advanced and shared ${badge} badge count changed: expected ${expectedCount}, got ${actualCount}.`);
   }
 }
 
@@ -241,17 +241,17 @@ const expectedMainInputValues = new Map([
   ['N_GHZ', '10000000000'],
   ['f_sun_type', '0.08'],
   ['f_sun_age', '0.75'],
-  ['N_p_star', '1.5'],
+  ['N_p_star', '1.6'],
   ['f_composition', '0.25'],
   ['f_orbit', '0.21'],
   ['f_stability', '0.50'],
   ['f_magnetosphere', '0.50'],
   ['f_lunar_stability', '0.70'],
-  ['f_size', '0.50'],
+  ['f_size', '0.55'],
   ['f_rotation', '0.27'],
   ['f_tilt', '0.60'],
   ['f_H2O', '0.30'],
-  ['f_CHNOPS', '0.10'],
+  ['f_CHNOPS', '0.15'],
   ['f_complex_life', '0.01'],
   ['f_x', '1'],
   ['iterations', '2000'],
@@ -323,7 +323,7 @@ if (failures) {
 
 pass(`Calibration badge accessibility checks passed for ${badges.length} badges.`);
 pass(`Main parameter badge checks passed for ${expectedMainBadgeByLabel.size} controls.`);
-pass(`Calibration badge classification checks passed for ${expectedBadgeByLabel.size} module values.`);
+pass(`Calibration badge classification checks passed for ${expectedBadgeByLabel.size} advanced and shared values.`);
 pass(`Main parameter value preservation checks passed for ${expectedMainInputValues.size} inputs.`);
 pass(`Source link checks passed for ${sourceLinks.length} links.`);
 pass('Required Radius-Valley and Prebiotic UV source labels are clickable.');

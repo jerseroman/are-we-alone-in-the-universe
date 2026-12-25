@@ -8,7 +8,7 @@
     userDefined: 'user_defined'
   });
 
-  const SOURCE_LINKS = Object.freeze({
+  const SOURCE_DEFINITIONS = {
     'Fulton et al. 2017': {
       url: 'https://doi.org/10.3847/1538-3881/aa80eb',
       status: 'verified',
@@ -65,6 +65,7 @@
       title: 'Obliquity variations of a moonless Earth'
     },
     'Lissauer et al. 2011': {
+      doi: '10.1088/0067-0049/197/1/8',
       url: 'https://ui.adsabs.harvard.edu/abs/2011ApJS..197....8L/abstract',
       status: 'verified',
       title: 'Architecture and Dynamics of Kepler’s Candidate Multiple Transiting Planet Systems'
@@ -72,9 +73,10 @@
     'Steffen et al. 2012': {
       url: 'https://doi.org/10.1093/mnras/sts090',
       status: 'verified',
-      title: 'Kepler constraints on planets near hot Jupiters'
+      title: 'Transit timing observations from Kepler – VII. Confirmation of 27 planets in 13 multiplanet systems via transit timing variations and orbital stability'
     },
     'Tamayo et al. 2020': {
+      doi: '10.1073/pnas.2001258117',
       url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7414196/',
       status: 'verified',
       title: 'Predicting the long-term stability of compact multiplanet systems'
@@ -112,12 +114,12 @@
     'Ranjan et al. 2017': {
       url: 'https://doi.org/10.3847/1538-4357/aa773e',
       status: 'verified',
-      title: 'UV Surface Environment of Earth-like Planets Orbiting FGKM Stars Through Geological Evolution'
+      title: 'The Surface UV Environment on Planets Orbiting M Dwarfs: Implications for Prebiotic Chemistry and the Need for Experimental Follow-up'
     },
     'Ranjan et al. 2022': {
       url: 'https://doi.org/10.1089/ast.2020.2422',
       status: 'verified',
-      title: 'Prebiotic Chemistry and Atmospheric UV Environments'
+      title: 'UV Transmission in Natural Waters on Prebiotic Earth'
     },
     'Piran & Jiménez 2014': {
       url: 'https://doi.org/10.1103/PhysRevLett.113.231102',
@@ -128,6 +130,16 @@
       url: 'https://doi.org/10.1103/RevModPhys.91.021002',
       status: 'verified',
       title: 'Colloquium: Physical constraints for the evolution of life on exoplanets'
+    },
+    'Reylé et al. 2021': {
+      url: 'https://doi.org/10.1051/0004-6361/202140985',
+      status: 'verified',
+      title: 'The 10 parsec sample in the Gaia era'
+    },
+    'Zahnle & Catling 2017': {
+      url: 'https://doi.org/10.3847/1538-4357/aa7846',
+      status: 'verified',
+      title: 'The Cosmic Shoreline: The Evidence that Escape Determines which Planets Have Atmospheres'
     },
     'Gaia DR3 2022': {
       url: 'https://doi.org/10.1051/0004-6361/202243940',
@@ -195,6 +207,7 @@
       title: 'A survey of stellar families: multiplicity of solar-type stars'
     },
     'Eggl et al. 2012': {
+      doi: '10.1088/0004-637X/752/1/74',
       url: 'https://ui.adsabs.harvard.edu/abs/2012ApJ...752...74E/abstract',
       status: 'verified',
       title: 'An analytic method to determine habitable zones for S-type planetary orbits in binary star systems'
@@ -207,7 +220,7 @@
     'Van Looveren et al. 2025': {
       url: 'https://doi.org/10.1051/0004-6361/202452998',
       status: 'verified',
-      title: 'Habitable zone and atmosphere retention distance for M-dwarf planets'
+      title: 'Habitable Zone and Atmosphere Retention Distance (HaZARD): Stellar-evolution-dependent loss models of secondary atmospheres'
     },
     'Zuluaga et al. 2013': {
       url: 'https://doi.org/10.1088/0004-637X/770/1/23',
@@ -232,7 +245,7 @@
     'Cuk & Stewart 2012': {
       url: 'https://doi.org/10.1126/science.1225542',
       status: 'verified',
-      title: 'Making the Moon from a Fast-Spinning Earth: A Giant Impact Followed by Resonant Despinning (Moon-formation context, not the obliquity-stabilization mechanism)'
+      title: 'Making the Moon from a Fast-Spinning Earth: A Giant Impact Followed by Resonant Despinning'
     },
     'Edson et al. 2011': {
       url: 'https://doi.org/10.1016/j.icarus.2010.11.023',
@@ -268,8 +281,34 @@
       url: 'https://doi.org/10.1073/pnas.1921655117',
       status: 'verified',
       title: 'An objective Bayesian analysis of life’s early start and our late arrival'
+    },
+    'NASA Exoplanet Archive: tau Ceti': {
+      url: 'https://exoplanetarchive.ipac.caltech.edu/overview/tau%20Cet',
+      status: 'verified',
+      title: 'NASA Exoplanet Archive: tau Cet system overview and dispositions'
+    },
+    'NASA Exoplanet Archive: ups And': {
+      url: 'https://exoplanetarchive.ipac.caltech.edu/overview/ups%20And',
+      status: 'verified',
+      title: 'NASA Exoplanet Archive: ups And system overview and dispositions'
+    },
+    'Sawala et al. 2025': {
+      url: 'https://doi.org/10.1038/s41550-025-02563-1',
+      status: 'verified',
+      title: 'No certainty of a Milky Way–Andromeda collision'
     }
-  });
+  };
+
+  // Keep the original reading link even when it points to ADS, PMC or
+  // arXiv. For a preprint the DOI identifies that preprint, not a journal.
+  const SOURCE_LINKS = Object.freeze(Object.fromEntries(
+    Object.entries(SOURCE_DEFINITIONS).map(([key, source]) => {
+      const arxiv = source.url.match(/^https:\/\/arxiv\.org\/abs\/(.+)$/)?.[1];
+      const doi = source.doi || source.url.match(/^https:\/\/doi\.org\/(.+)$/)?.[1] ||
+        (arxiv ? '10.48550/arXiv.' + arxiv : null);
+      return [key, Object.freeze({ ...source, doi, type: arxiv ? 'preprint' : doi ? 'publication' : 'catalogue' })];
+    })
+  ));
 
   const SCIENTIFIC_PARAMETER_ORDER = Object.freeze([
     'N_GHZ',
@@ -290,7 +329,7 @@
     'f_x'
   ]);
 
-  const SCIENTIFIC_PARAMETERS = Object.freeze({
+  const BASE_PARAMETER_DEFINITIONS = Object.freeze({
     N_GHZ: {
       key: 'N_GHZ',
       label: 'Stars in the Galactic Habitable Zone',
@@ -316,12 +355,12 @@
       min: 0.07,
       max: 0.20,
       unit: 'fraction',
-      citationShort: 'Henry 2006; Gaia DR3 2022/2023',
-      sourceTitle: 'The Solar Neighborhood. XVII. Parallax Results from the CTIOPI 0.9 m Program: 20 New Members of the RECONS 10 Parsec Sample; Gaia stellar census context',
+      citationShort: 'Henry 2006; Reylé et al. 2021',
+      sourceTitle: 'The Solar Neighborhood. XVII. Parallax Results from the CTIOPI 0.9 m Program: 20 New Members of the RECONS 10 Parsec Sample; The 10 parsec sample in the Gaia era',
       doiOrUrl: 'https://doi.org/10.1086/508233',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'The displayed interval is an interpretive host-star range rather than one single point estimate from one table.',
+      uncertaintyNote: 'The displayed interval is an interpretive host-star range rather than one single point estimate from one table. Reylé et al. 2021 report ~61% M-type stars and brown dwarfs within 10 parsecs; neither source quotes the 0.08 G-type central value.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -336,11 +375,11 @@
       citationShort: 'Lineweaver et al. 2004',
       sourceTitle: 'The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way',
       doiOrUrl: 'https://doi.org/10.1126/science.1092322',
-      exactLocation: null,
-      valueType: VALUE_TYPES.direct,
-      uncertaintyNote: 'The central value follows the Lineweaver age/GHZ framing; the min/max range is a conservative calculator interval.',
+      exactLocation: 'Lineweaver et al. (2004), abstract: fraction older than the Sun within their modelled GHZ.',
+      valueType: VALUE_TYPES.transformed,
+      uncertaintyNote: 'The model transfers the fraction older than the Sun in an already time-selected GHZ to the chosen host population. It does not impose a universal age threshold. Skip if age is already included.',
       isLiteratureBacked: true,
-      needsCitationPrecision: true
+      needsCitationPrecision: false
     },
     N_p_star: {
       key: 'N_p_star',
@@ -372,7 +411,7 @@
       doiOrUrl: 'https://doi.org/10.1088/0004-637X/807/1/45',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'The base fraction is a model split of rocky composition separate from size and habitable-zone filters.',
+      uncertaintyNote: 'The base fraction is a model split of rocky composition separate from size and habitable-zone filters. Rogers 2015 constrains the rocky fraction as a function of radius and Dressing & Charbonneau 2015 give an M-dwarf habitable-zone occurrence rate; neither quotes an overall rocky fraction.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -642,9 +681,9 @@
       enableX: false
     },
     kepler: {
-      label: 'Kepler/Gaia - Bryson',
+      label: 'Kepler/Gaia',
       source: 'Bryson et al. 2021',
-      description: 'Kepler DR25 plus Gaia-era occurrence-rate update; split into factors is a model approximation and N_GHZ remains the balanced Lineweaver-informed GHZ prior.',
+      description: 'Kepler DR25 plus Gaia-era occurrence-rate update; split into factors is a model approximation and N_GHZ remains the balanced Lineweaver-informed GHZ prior. Model-versus-literature consistency check, not a validation: the preset product N_p × f_rocky × f_HZ × f_size gives about 0.046 planets per star, below the Bryson et al. (2021) conservative HZ estimates of 0.37–0.60 for 0.5–1.5 R⊕ planets and 4800–6300 K stars. These endpoints reflect two completeness extrapolations, not a confidence interval. The selected hosts, radii and HZ boundaries need not match. The calculator uses the individually selected factors, rather than substituting the combined η⊕ estimate.',
       values: Object.freeze({
         N_GHZ: 10000000000,
         f_sun_type: 0.08,
@@ -684,31 +723,164 @@
         f_composition: 0.25
       }),
       note: 'Updated Kepler/Gaia occurrence priors for f_HZ and f_rocky; not an atmospheric-spectroscopy occurrence-rate measurement.'
-    }),
-    bryson_eta_direct: Object.freeze({
-      label: 'Bryson η⊕ direct occurrence',
-      model_type: 'bryson_2021_eta_earth_direct',
-      occurrence_mode: 'eta_earth_direct',
-      values: Object.freeze({
-        eta_earth_bryson: 0.60
-      }),
-      eta_earth_conservative_range: Object.freeze([0.37, 0.60]),
-      eta_earth_optimistic_range: Object.freeze([0.58, 0.88]),
-      eta_earth_definition: 'Average number of planets per star with radius 0.5–1.5 R_Earth in the habitable zone around stars with Teff 4800–6300 K, following Bryson et al. 2021.',
-      replaced_factorized_terms: Object.freeze(['N_p_star', 'f_composition', 'f_orbit']),
-      note: 'Bryson et al. 2021 η⊕ combined rocky habitable-zone occurrence rate applied directly; it replaces the factorized product N_p_star × f_composition × f_orbit and is an astronomy-side occurrence estimate only.'
     })
   });
 
+  // The source constrains the stated context, not necessarily this
+  // calculator's scalar. Denominators describe the intended model transfer.
+  const EVIDENCE = {
+    N_GHZ: {
+      sourceKeys: ['Lineweaver et al. 2004'],
+      population: 'Milky Way stars in the selected Galactic annulus',
+      denominator: 'Absolute count, not a fraction',
+      sourceLocation: 'Abstract: time-dependent GHZ, not a fixed star count.'
+    },
+    f_sun_type: {
+      sourceKeys: ['Henry 2006', 'Reylé et al. 2021', 'Gaia DR3 2022/2023'],
+      population: 'G-type hosts in the base model',
+      denominator: 'Selected stars',
+      sourceLocation: 'Local 10 parsec samples and Gaia catalogue context; local spectral mix is not a Galactic measurement.'
+    },
+    f_sun_age: {
+      sourceKeys: ['Lineweaver et al. 2004'],
+      population: 'Hosts satisfying the assumed age criterion',
+      denominator: 'Selected hosts before applying this age filter',
+      evidenceRole: 'transferred_model_reference',
+      sourceLocation: BASE_PARAMETER_DEFINITIONS.f_sun_age.exactLocation
+    },
+    N_p_star: {
+      sourceKeys: ['Cassan et al. 2012', 'Hsu et al. 2019'],
+      population: 'Planets orbiting the selected hosts',
+      denominator: 'Per selected host, including those with no planets',
+      sourceLocation: 'Microlensing and Kepler occurrence analyses sample different planet masses, radii and orbital domains.'
+    },
+    f_composition: {
+      sourceKeys: ['Dressing & Charbonneau 2015', 'Rogers 2015'],
+      population: 'Rocky planets',
+      denominator: 'Planets in the selected occurrence model',
+      sourceLocation: 'M-dwarf occurrence and radius-dependent composition, not an all-planet rocky fraction.'
+    },
+    f_orbit: {
+      sourceKeys: ['Bryson et al. 2021', 'Kopparapu et al. 2013'],
+      population: 'Planets in the assumed circumstellar habitable zone',
+      denominator: 'Planets remaining before the HZ cut',
+      sourceLocation: 'Bryson abstract: 0.5–1.5 R⊕, 4800–6300 K, planets per star; Kopparapu HZ boundaries. Neither is this conditional fraction.'
+    },
+    f_stability: {
+      sourceKeys: ['Lissauer et al. 2011', 'Steffen et al. 2012', 'Tamayo et al. 2020'],
+      population: 'Dynamically stable orbits',
+      denominator: 'Selected planetary orbits',
+      sourceLocation: 'Kepler multiplanet dynamics and stability analyses; no universal survival timescale assumed.'
+    },
+    f_magnetosphere: {
+      sourceKeys: ['Zuluaga et al. 2013', 'Driscoll & Bercovici 2014'],
+      population: 'Planets meeting the assumed magnetic shielding condition',
+      denominator: 'Selected planets',
+      sourceLocation: 'Thermal evolution and dynamo models, not a measured shielding requirement.'
+    },
+    f_lunar_stability: {
+      sourceKeys: ['Lissauer et al. 2012', 'Laskar et al. 1993'],
+      population: 'Planets with the assumed lunar or equivalent stabilization',
+      denominator: 'Selected planets',
+      sourceLocation: 'Earth obliquity with and without a moon; not an exomoon census.'
+    },
+    f_size: {
+      sourceKeys: ['Rogers 2015', 'Fulton et al. 2017'],
+      population: 'Planets satisfying the assumed radius cut',
+      denominator: 'Selected planets, conditional on any rocky cut',
+      sourceLocation: 'Radius-dependent composition and the observed radius gap; size and composition may overlap.'
+    },
+    f_rotation: {
+      sourceKeys: ['Edson et al. 2011', 'Way & Del Genio 2020'],
+      population: 'Planets with the assumed rotation regime',
+      denominator: 'Selected planets',
+      sourceLocation: 'Atmospheric circulation and Venus-like climate simulations.'
+    },
+    f_tilt: {
+      sourceKeys: ['Lissauer et al. 2012', 'Linsenmeier et al. 2015'],
+      population: 'Planets with the assumed obliquity regime',
+      denominator: 'Selected planets',
+      sourceLocation: 'Obliquity evolution and high-obliquity climate simulations.'
+    },
+    f_H2O: {
+      sourceKeys: ['Tian & Ida 2015', 'Mulders et al. 2015'],
+      population: 'Planets satisfying the surface water assumption',
+      denominator: 'Selected planets',
+      sourceLocation: 'Water inventories and delivery around low-mass stars; not direct surface ocean observations.'
+    },
+    f_CHNOPS: {
+      sourceKeys: ['Krijt et al. 2022', 'Hinkel et al. 2020'],
+      population: 'Planets with accessible essential elements',
+      denominator: 'Selected planets',
+      sourceLocation: 'Element delivery, retention and stellar phosphorus; not a direct measure of bioavailability.'
+    },
+    f_complex_life: {
+      sourceKeys: ['Sandberg et al. 2018', 'Kipping 2020'],
+      population: 'Worlds developing complex life',
+      denominator: 'Worlds passing the selected preceding filters',
+      evidenceRole: 'speculative_scenario',
+      sourceLocation: 'Uncertainty and timing arguments, not an empirical frequency of complex life.'
+    },
+    f_x: {
+      sourceKeys: [],
+      population: 'User-defined subset',
+      denominator: 'Selected population',
+      evidenceRole: 'user_defined',
+      sourceLocation: null
+    }
+  };
+
+  const SCIENTIFIC_PARAMETERS = Object.freeze(Object.fromEntries(
+    SCIENTIFIC_PARAMETER_ORDER.map(key => {
+      const base = BASE_PARAMETER_DEFINITIONS[key];
+      const evidence = EVIDENCE[key];
+      const provenance = Object.freeze({
+        ...evidence,
+        sourceKeys: Object.freeze(evidence.sourceKeys),
+        startupValue: SCIENTIFIC_PRESETS.kepler.values[key],
+        unit: base.unit,
+        referenceValue: base.central,
+        scenarioBounds: Object.freeze([base.min, base.max]),
+        valueDomain: Object.freeze({ min: 0, max: base.unit === 'fraction' ? 1 : null }),
+        evidenceRole: evidence.evidenceRole || (['N_GHZ', 'f_sun_type', 'N_p_star', 'f_composition', 'f_orbit', 'f_size'].includes(key)
+          ? 'literature_informed_scenario' : 'mechanism_only'),
+        uncertaintyBasis: key === 'f_x'
+          ? 'User-defined bounds, not a measured interval.'
+          : 'Scenario bounds, not a published confidence or credible interval. ' + base.uncertaintyNote
+      });
+      return [key, Object.freeze({ ...base, provenance })];
+    })
+  ));
+
   const SCIENTIFIC_PARAMETER_REGISTRY = Object.freeze({
     version: '1.0.0',
-    calculatorVersion: '2.18',
+    calculatorVersion: '2.22',
     parameterOrder: SCIENTIFIC_PARAMETER_ORDER,
     parameters: SCIENTIFIC_PARAMETERS,
     presets: SCIENTIFIC_PRESETS,
     observationalPriors: SCIENTIFIC_OBSERVATIONAL_PRIORS,
     sourceLinks: SOURCE_LINKS,
     valueTypes: VALUE_TYPES
+  });
+
+  // Optional comparison points, not probability distributions. Each value carries the
+  // denominator of the cited sample, not the broader denominator of the user scenario.
+  global.PARAMETER_SOURCE_OPTIONS = Object.freeze({
+    f_sun_type: Object.freeze({
+      id: 'reyle_10pc', label: 'Reylé 2021 · G / A–M', value: 18 / (4 + 8 + 18 + 38 + 249),
+      source: 'Reylé et al. 2021',
+      note: 'Table 3: 18 G entries among 317 classified A–M entries within 10 parsecs, excluding the Sun. Derived local ratio, not a Galactic measurement.'
+    }),
+    f_sun_age: Object.freeze({
+      id: 'lineweaver_age', label: 'Lineweaver 2004 · age', value: 0.75,
+      source: 'Lineweaver et al. 2004',
+      note: 'Model GHZ stars older than the Sun. Transfer to your host sample is an assumption; do not apply a second age cut.'
+    }),
+    N_p_star: Object.freeze({
+      id: 'cassan_lensing', label: 'Cassan 2012 · microlensing', value: 1.6,
+      source: 'Cassan et al. 2012',
+      note: 'Central rate over 0.5–10 au and 5 Earth to 10 Jupiter masses. Not a rocky or habitable-zone rate.'
+    })
   });
 
   global.SCIENTIFIC_PARAMETER_REGISTRY = SCIENTIFIC_PARAMETER_REGISTRY;

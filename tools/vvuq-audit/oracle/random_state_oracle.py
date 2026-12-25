@@ -19,8 +19,6 @@ from oracle_formulas import deterministic_product, p_at_least_one
 
 DEFAULT_REL_TOL = 1e-10
 DEFAULT_ABS_TOL = 1e-15
-ETA_EARTH_DEFAULT = 0.60
-ETA_REPLACED_TERMS = {"N_p_star", "f_composition", "f_orbit"}
 
 
 def finite_number(value: Any, fallback: float | None = None) -> float | None:
@@ -57,39 +55,17 @@ def read_cases(path: pathlib.Path) -> list[dict[str, Any]]:
     return cases
 
 
-def deterministic_product_for_state(
-    values: dict[str, Any],
-    parameter_order: list[str],
-    enable_complex: bool,
-    enable_x: bool,
-    occurrence: dict[str, Any],
-) -> float:
-    if (occurrence or {}).get("mode") != "eta_earth_direct":
-        return deterministic_product(values, parameter_order, enable_complex, enable_x)
-
-    eta = finite_number((occurrence or {}).get("etaEarthBryson"))
-    if eta is None:
-        eta = finite_number(values.get("_eta_earth_bryson"), ETA_EARTH_DEFAULT)
-    adjusted_values = dict(values)
-    adjusted_values["_eta_earth_bryson"] = ETA_EARTH_DEFAULT if eta is None else eta
-    adjusted_order = [key for key in parameter_order if key not in ETA_REPLACED_TERMS and key != "_eta_earth_bryson"]
-    adjusted_order.append("_eta_earth_bryson")
-    return deterministic_product(adjusted_values, adjusted_order, enable_complex, enable_x)
-
-
 def compare_case(case: dict[str, Any], rel_tol: float, abs_tol: float) -> dict[str, Any]:
     state = case.get("state") or {}
     values = state.get("values") or {}
     parameter_order = state.get("parameter_order") or case.get("parameter_order") or []
     actual = case.get("actual") or {}
-    occurrence = state.get("occurrence") or {}
-
-    expected = deterministic_product_for_state(
+    # Older audit snapshots sometimes listed retired metadata as product factors.
+    expected = deterministic_product(
         values,
-        parameter_order,
+        [key for key in parameter_order if key not in {"_occurrence_mode", "_eta_earth_bryson"}],
         bool(state.get("enable_complex", True)),
         bool(state.get("enable_x", True)),
-        occurrence,
     )
     observed = finite_number(actual.get("deterministic"))
     if observed is None:

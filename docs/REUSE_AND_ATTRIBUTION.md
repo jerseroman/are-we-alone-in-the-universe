@@ -1,6 +1,6 @@
 # Reuse and Attribution
 
-_This document remains applicable to v2.18 unless otherwise stated._
+_Revised for v2.20._
 
 Official project name:
 Are We Alone in the Universe? Earth-like Planet Calculator
@@ -21,3 +21,9 @@ Original project attribution:
 Do not present modified versions as the official original project unless Roman Jerše expressly states otherwise.
 
 See `LICENSE.md` for the full license terms.
+
+## Imported scientific profile data
+
+`assets/data/apogee-imig2025-profiles.json` and its browser data wrapper are adaptations of the fitted population results accompanying Julie Imig et al. (2025), *A Galactic Self-Portrait: Density Structure and Integrated Properties of the Milky Way Disk*, [DOI 10.3847/1538-4357/adf723](https://doi.org/10.3847/1538-4357/adf723). The upstream [data/code repository](https://github.com/astrojimig/mw_density_imig2025) identifies its licence as **CC BY 4.0**; the [archived release](https://zenodo.org/records/16423243) supplies a stable related record. The imported source commit, original FITS hash, retained columns, original units and row-selection modifications are recorded in the data file. These third-party data retain their attribution and licence; the application licence does not replace it.
+
+Gaia/AllWISE and 2MASS source-derived profile formulae and parameters are cited in `docs/DISTANCE_MODEL_METHOD.md` and in their UI panels. Their catalogue inventory counts are not used as the model normalization. The bundled generated galaxy artwork is illustrative and is not an observational dataset.

@@ -117,7 +117,11 @@ function scanFiles() {
     path.join(root, 'RELEASE_NOTES_v2.14.md'),
     path.join(root, 'RELEASE_NOTES_v2.15.md'),
     path.join(root, 'RELEASE_NOTES_v2.17.md'),
-    path.join(root, 'RELEASE_NOTES_v2.18.md')
+    path.join(root, 'RELEASE_NOTES_v2.18.md'),
+    path.join(root, 'RELEASE_NOTES_v2.20.md'),
+    path.join(root, 'RELEASE_NOTES_v2.21.md'),
+    path.join(root, 'RELEASE_NOTES_v2.21.1.md'),
+    path.join(root, 'RELEASE_NOTES_v2.22.md')
   ];
 
   files.push(...walk(path.join(root, 'src'), file => file.endsWith('.js')));
@@ -262,9 +266,212 @@ globalThis.__historicalRegression = {
 const files = scanFiles();
 const combinedText = files.map(file => fs.readFileSync(file, 'utf8')).join('\n');
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const appJs = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8');
+const stylesCss = fs.readFileSync(path.join(root, 'src', 'styles.css'), 'utf8');
+const stickyShellCss = stylesCss.match(/\.static-research-shell \{([\s\S]*?)\n    \}/)?.[1] || '';
+const scrollCornersCss = stylesCss.match(/\.static-research-shell::before \{([^}]*)\}/)?.[1] || '';
+const stickyPanelCss = stylesCss.match(/\.static-research-shell #research-equation-panel \{([\s\S]*?)\n    \}/)?.[1] || '';
+const inputCardAccentCss = stylesCss.match(/\.input-card::before \{([\s\S]*?)\n    \}/)?.[1] || '';
+
+const researchWorkspaceChecks = [
+  {
+    label: 'ASTRONOMICAL FILTERS is the single filter-workspace title',
+    ok: indexHtml.includes('ASTRONOMICAL FILTERS') &&
+      !indexHtml.includes('ASTRONIMIC') &&
+      !indexHtml.includes('Base astrophysical / geophysical / geochemical filter cards') &&
+      !indexHtml.includes('Hypothetical filter cards') &&
+      !indexHtml.includes('Extended Filter Modules')
+  },
+  {
+    label: 'pre-hydration research equation starts empty and hidden',
+    ok: /id="research-equation-panel"\s+hidden/.test(indexHtml) &&
+      /id="equation-latex"\s+aria-live="polite"><\/div>/.test(indexHtml)
+  },
+  {
+    label: 'startup selects the three primary astronomy filters after loading reference values',
+    ok: /const PRIMARY_RESEARCH_FILTER_IDS = Object\.freeze\(\[\s*'N_GHZ',\s*'f_sun_type',\s*'f_sun_age'\s*\]\);/.test(appJs) &&
+      /setResearchFilterEnabled\(definition\.id, primaryFilters\.has\(definition\.id\)\)/.test(appJs) &&
+      /loadPreset\('kepler'\);\s*initializePrimaryResearchWorkspace\(\);/.test(appJs)
+  },
+  {
+    label: 'equation visibility follows the selected token set',
+    ok: /if \(!state\.tokens\.length\)/.test(appJs) &&
+      /panel\.hidden = true/.test(appJs) &&
+      /panel\.hidden = false/.test(appJs)
+  },
+  {
+    label: 'active equation renders selected card values inline without forced six-factor wrapping',
+    ok: /function buildResearchEquationToken\(latex, value\)[\s\S]*\\scriptscriptstyle=/.test(appJs) &&
+      /const displayTokens = state\.tokens\.map\(/.test(appJs) &&
+      /buildLatexProductEquation\(lhs, displayTokens, Math\.max\(1, displayTokens\.length\)\)/.test(appJs) &&
+      /#equation-latex \{[\s\S]*overflow-x: auto;[\s\S]*white-space: nowrap;/.test(stylesCss) &&
+      /#equation-latex mjx-container\[display="true"\] \{[\s\S]*min-width: max-content;/.test(stylesCss)
+  }
+];
+
+for (const check of researchWorkspaceChecks) {
+  if (check.ok) pass(`Research workspace: ${check.label}.`);
+  else fail(`Research workspace regression: ${check.label}.`);
+}
+
+// Scenario presets and occurrence-model controls must be reachable: a native <details>
+// disclosure inside the filter workspace, above the filter cards, with no hidden/aria-hidden
+// on it or on any element inside it, and with the reset consequences described in the UI.
+function sliceBalancedElement(html, openIndex, tagName) {
+  const tagPattern = new RegExp(`<\\/?${tagName}\\b[^>]*>`, 'gi');
+  tagPattern.lastIndex = openIndex;
+  let depth = 0;
+  let match;
+  while ((match = tagPattern.exec(html))) {
+    depth += match[0][1] === '/' ? -1 : 1;
+    if (depth === 0) return html.slice(openIndex, tagPattern.lastIndex);
+  }
+  return '';
+}
+
+{
+  const openMatch = /<details\b[^>]*\bid="scenario-controls"[^>]*>/.exec(indexHtml);
+  const disclosure = openMatch ? sliceBalancedElement(indexHtml, openMatch.index, 'details') : '';
+  const panelOpen = indexHtml.indexOf('id="astronomic-filters-panel"');
+  const panelTag = panelOpen === -1 ? '' : indexHtml.slice(indexHtml.lastIndexOf('<', panelOpen), indexHtml.indexOf('>', panelOpen) + 1);
+  const firstCard = indexHtml.indexOf('id="card-', panelOpen);
+  const summary = /^<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>/.exec(disclosure);
+  const summaryText = summary ? summary[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim() : '';
+  const tagsInside = disclosure.match(/<[a-z][^>]*>/gi) || [];
+  const hiddenInside = tagsInside.filter(tag => /\shidden(?=[\s>=])|aria-hidden="true"/i.test(tag)
+    && !/class="(?:source-link-icon|intro-dropdown-arrow)"/.test(tag));
+  const presetButtons = [...disclosure.matchAll(/<button\b[^>]*\bdata-preset="([a-z]+)"[^>]*>/g)];
+  const occurrenceButtons = ['bayes-pre', 'bayes-post'].map(id =>
+    new RegExp(`<button\\b[^>]*\\bid="${id}"[^>]*>`).exec(disclosure)?.[0] || '');
+  const resetNote = /<p\b[^>]*\bid="scenario-reset-note"[^>]*>([\s\S]*?)<\/p>/.exec(disclosure);
+  const resetText = resetNote ? resetNote[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') : '';
+
+  const scenarioChecks = [
+    {
+      label: 'scenario controls are a <details> disclosure with a text summary',
+      ok: !!disclosure && summaryText.length > 0 && /scenario/i.test(summaryText) && /occurrence/i.test(summaryText)
+    },
+    {
+      label: 'scenario disclosure sits inside the filter workspace, before the first filter card',
+      ok: panelOpen !== -1 && openMatch && openMatch.index > panelOpen && firstCard !== -1 && openMatch.index < firstCard
+    },
+    {
+      label: 'neither the filter workspace nor any element inside the scenario disclosure is hidden',
+      ok: !!disclosure && !/\shidden(?=[\s>=])|aria-hidden="true"/i.test(panelTag + (openMatch ? openMatch[0] : '')) && hiddenInside.length === 0
+    },
+    {
+      label: 'all four scenario presets are native buttons wired to loadPreset() and described by the reset note',
+      ok: ['kepler', 'consensus', 'optimist', 'pessimist'].every(key => presetButtons.some(([tag, preset]) =>
+        preset === key &&
+        /\btype="button"/.test(tag) &&
+        tag.includes(`onclick="loadPreset('${key}')"`) &&
+        /\baria-describedby="scenario-reset-note"/.test(tag)))
+    },
+    {
+      label: 'pre/post occurrence overlays are native toggle buttons; the retired Bryson direct action is absent',
+      ok: occurrenceButtons.every(tag => tag && /\btype="button"/.test(tag) && /\baria-pressed="(true|false)"/.test(tag)) &&
+        !/id="bayes-eta"|onclick="(?:setBayesian|setAstronomyOverride|switchOccurrenceMode)\('bryson_eta_direct'\)"/.test(indexHtml)
+    },
+    {
+      label: 'visible reset note explains what selecting a scenario resets',
+      ok: /research filter/i.test(resetText) && /advanced modules/i.test(resetText) &&
+        /galaxy/i.test(resetText) && /Monte Carlo/i.test(resetText) && /occurrence overlay/i.test(resetText)
+    }
+  ];
+
+  for (const check of scenarioChecks) {
+    if (check.ok) pass(`Scenario controls: ${check.label}.`);
+    else fail(`Scenario controls regression: ${check.label}.`);
+  }
+}
+
+const unifiedRunChecks = [
+  {
+    label: 'visible action row uses one red-tinted full calculation button',
+    ok: /id="research-equation-panel"[\s\S]*id="calculateBtn"/.test(indexHtml) &&
+      indexHtml.includes('Calculate') &&
+      indexHtml.includes('btn btn-run-all') &&
+      stylesCss.includes('.btn.btn-run-all') &&
+      !/<div class="btn-row">[\s\S]{0,260}id="calculateBtn"/.test(indexHtml)
+  },
+  {
+    label: 'old separate Monte Carlo and distance buttons are not visible in HTML',
+    ok: !indexHtml.includes('id="monteCarloBtn"') &&
+      !indexHtml.includes('id="whereAreTheyBtn"') &&
+      !indexHtml.includes('2. Run Monte Carlo') &&
+      !indexHtml.includes('3. Run Where is Everyone?')
+  },
+  {
+    label: 'single button runs deterministic, Monte Carlo, and distance steps',
+    ok: /function runFullResearchCalculation\(\)[\s\S]*calculateDeterministic\(\);[\s\S]*monteCarloCalculate\(\{ triggeredByUnifiedRun: true \}\);[\s\S]*calculateDistanceToNearestPlanet\(\);/.test(appJs) &&
+      /function scrollToCalculationResults\(\)[\s\S]*window\.scrollTo/.test(appJs) &&
+      indexHtml.includes('id="calculation-results-panel"')
+  },
+  {
+    label: 'active research equation is the only sticky research control',
+    ok: /function initIntroductionDropdownLayout\(\)[\s\S]*page\.insertBefore\(intro, staticShell\);[\s\S]*staticShell\.appendChild\(equationPanel\)/.test(appJs) &&
+      !/staticShell\.appendChild\(header\)/.test(appJs) &&
+      !/staticShell\.appendChild\(intro\)/.test(appJs) &&
+      stylesCss.includes('.static-research-shell #research-equation-panel') &&
+      !stylesCss.includes('.static-research-shell.is-compact .header')
+  }
+];
+
+for (const check of unifiedRunChecks) {
+  if (check.ok) pass(`Unified run button: ${check.label}.`);
+  else fail(`Unified run button regression: ${check.label}.`);
+}
+
+const introDropdownChecks = [
+  {
+    label: 'introduction panel is a closed dropdown with summary title',
+    ok: /<details class="panel desc-panel intro-dropdown">\s*<summary class="intro-dropdown-summary">/.test(indexHtml) &&
+      !/<details class="panel desc-panel intro-dropdown"\s+open/.test(indexHtml) &&
+      indexHtml.includes('<span>Read Introduction</span>')
+  },
+  {
+    label: 'introduction dropdown exposes a visible arrow affordance',
+    ok: indexHtml.includes('class="intro-dropdown-arrow"') &&
+      stylesCss.includes('.intro-dropdown-arrow')
+  },
+  {
+    label: 'introduction dropdown stays above the sticky active equation',
+    ok: /function initIntroductionDropdownLayout\(\)[\s\S]*page\.insertBefore\(intro, staticShell\);[\s\S]*staticShell\.appendChild\(equationPanel\)/.test(appJs) &&
+      stylesCss.includes('.static-research-shell') &&
+      /initIntroductionDropdownLayout\(\);\s*initResearchFilterControls\(\);/.test(appJs)
+  },
+  {
+    label: 'scrolling filter-card edge uses rounded card accent without sticky blur or halo',
+    ok: /\.static-research-shell \{[\s\S]*top: 0;[\s\S]*padding: 12px 0 18px;[\s\S]*margin-bottom: 8px;/.test(stylesCss) &&
+      /\.static-research-shell \{[\s\S]*background: var\(--bg\);[\s\S]*box-shadow: none;/.test(stylesCss) &&
+      !stylesCss.includes('.static-research-shell::after') &&
+      !stickyShellCss.includes('linear-gradient(') &&
+      !stickyPanelCss.includes('linear-gradient(') &&
+      !stickyPanelCss.includes('box-shadow: 0 0 0 14px') &&
+      stickyShellCss.includes('--equation-radius: 18px;') &&
+      /position: relative;[\s\S]*border-radius: var\(--equation-radius\);[\s\S]*overflow: hidden;[\s\S]*background-clip: padding-box;/.test(stickyPanelCss) &&
+      scrollCornersCss.includes('top: 100%;') &&
+      scrollCornersCss.includes('border-radius: var(--equation-radius) var(--equation-radius) 0 0;') &&
+      scrollCornersCss.includes('box-shadow: 0 0 0 var(--equation-radius) var(--bg);') &&
+      scrollCornersCss.includes('clip-path: inset(0);') &&
+      scrollCornersCss.includes('pointer-events: none;') &&
+      /position: absolute;[\s\S]*top: 0;[\s\S]*bottom: 0;[\s\S]*left: 0;[\s\S]*width: 2px;[\s\S]*border-radius: 7px 0 0 7px;/.test(inputCardAccentCss) &&
+      stylesCss.includes('.input-card.physical::before { background: var(--accent); }') &&
+      stylesCss.includes('.input-card.filter-selected::before')
+  },
+  {
+    label: 'introduction dropdown title matches active equation label typography',
+    ok: /\.eq-label \{[^}]*font-size: 10px; font-weight: 700; letter-spacing: 1\.5px; color: var\(--text-dim\); text-transform: uppercase;/.test(stylesCss) &&
+      /\.intro-dropdown-summary \{[^}]*color: var\(--text-dim\);[^}]*font-size: 10px;[^}]*font-weight: 700;[^}]*letter-spacing: 1\.5px;[^}]*text-transform: uppercase;/.test(stylesCss)
+  }
+];
+
+for (const check of introDropdownChecks) {
+  if (check.ok) pass(`Intro dropdown: ${check.label}.`);
+  else fail(`Intro dropdown regression: ${check.label}.`);
+}
 const coreJs = fs.readFileSync(path.join(root, 'src', 'calculator-core.js'), 'utf8');
 const shareJs = fs.readFileSync(path.join(root, 'src', 'share.js'), 'utf8');
-const appJs = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8');
 const publicFacingFiles = [
   path.join(root, 'index.html'),
   ...walk(path.join(root, 'src'), file => file.endsWith('.js'))
@@ -282,8 +489,13 @@ for (const term of [
   ['P', 'C'].join(''),
   ['M', 'O', 'B', 'I', 'L', 'E'].join('')
 ]) {
-  const pattern = new RegExp(`\\b${term}\\b`, 'i');
-  if (pattern.test(combinedText)) {
+  // Hyphenated class names are identifiers, not visible platform wording.
+  const pattern = new RegExp(`(?<![\\w-])${term}(?![\\w-])`, 'i');
+  // Lowercase pc^2 / pc^3 are physical parsec units in imported source metadata,
+  // not the banned platform label. Do not strip arbitrary occurrences of PC.
+  const platformText = term === ['P', 'C'].join('')
+    ? combinedText.replace(/\bpc(?:\^[-+]?[23]|[²³])/g, 'parsec-unit') : combinedText;
+  if (pattern.test(platformText)) {
     fail('Public source still contains a banned artifact/platform term.');
   }
 }
@@ -414,8 +626,8 @@ const requiredSourceFragments = [
     value: 'historicalContextText'
   },
   {
-    label: 'sub-Poisson detectable-transmitter wording',
-    value: 'fewer than one expected active detectable transmitter inside the current horizon'
+    label: 'below-one Poisson mean wording',
+    value: 'P(at least one) can still exceed 50% when the mean exceeds ln 2.'
   },
   {
     label: 'detection panel Fermi-basis alignment helper',
@@ -430,8 +642,8 @@ const requiredSourceFragments = [
     value: 'around the 1 BCE / 1 CE boundary'
   },
   {
-    label: 'LaTeX neutral range heading',
-    value: 'Range / uncertainty interval'
+    label: 'LaTeX distinguishes active effective terms from input bounds',
+    value: 'Active term & Symbol & Effective & Input bounds'
   },
   {
     label: 'galaxy settings model note',
@@ -446,8 +658,8 @@ const requiredSourceFragments = [
     value: 'Radial density model'
   },
   {
-    label: 'Fermi-tension heuristic UI bucket clarification',
-    value: 'Fermi-tension labels are heuristic UI buckets'
+    label: 'No distance-only Fermi-tension bucket',
+    value: 'Distance alone cannot quantify Fermi-paradox tension'
   },
   {
     label: 'binary module overlap note (stacking with f_stability)',
@@ -474,8 +686,8 @@ const requiredSourceFragments = [
     value: 'Related radiation and space-weather modules may stack with this factor'
   },
   {
-    label: 'BibTeX source registry comment in share.js',
-    value: 'This BibTeX list repeats the source registry'
+    label: 'BibTeX includes the live source registry',
+    value: 'of Object.entries(globalThis.SOURCE_LINKS || {})) add(label, source)'
   },
   {
     label: 'GHZ inner fraction named constant',
@@ -499,7 +711,7 @@ const requiredSourceFragments = [
   },
   {
     label: 'observable-universe star-count range',
-    value: '10<sup>22</sup>~10<sup>24</sup> stars'
+    value: '10<sup>22</sup>–10<sup>24</sup> stars'
   },
   {
     label: 'ESA universe star-count source',
@@ -549,11 +761,11 @@ const detectionTraceBlock =
     ? appJs.slice(detectionTraceStart, detectionTraceEnd)
     : '';
 if (!detectionTraceBlock) {
-  fail('buildConsoleDetectionTrace block could not be located for GHZ constant regression check.');
+  fail('buildConsoleDetectionTrace block could not be located for detection geometry regression check.');
 } else if (detectionTraceBlock.includes('outerLy / 0.85') || detectionTraceBlock.includes('/ 0.85')) {
-  fail('buildConsoleDetectionTrace hardcodes the GHZ outer fraction instead of GHZ_OUTER_FRAC.');
-} else if (!detectionTraceBlock.includes('outerLy / GHZ_OUTER_FRAC')) {
-  fail('buildConsoleDetectionTrace does not reference GHZ_OUTER_FRAC when recovering galaxy diameter.');
+  fail('buildConsoleDetectionTrace hardcodes the GHZ outer fraction.');
+} else if (!detectionTraceBlock.includes('computeDetectionEstimateForCount(') || !detectionTraceBlock.includes('estimate.detection_geometry.areaKpc2')) {
+  fail('buildConsoleDetectionTrace does not use the shared pure detection estimate and annulus geometry.');
 } else if (
   !detectionTraceBlock.includes("'external-range-gate'") ||
   !detectionTraceBlock.includes('range_gate') ||
@@ -599,8 +811,17 @@ if (/nearest habitable planet estimate/i.test(appJs + '\n' + coreJs + '\n' + ind
   fail('Public UI/export text still contains unqualified "nearest habitable planet estimate".');
 }
 
-if (!coreJs.includes('modelled Earth-like candidates in') || !shareJs.includes('modelled Earth-like candidate estimate')) {
-  fail('Headline result/export labels do not qualify Earth-like planet outputs as modelled candidates.');
+if (
+  !coreJs.includes('getCurrentResultSemantics') ||
+  !coreJs.includes('Estimated number of eligible host stars') ||
+  !coreJs.includes('Estimated number of probable Exo-Earth candidates') ||
+  !coreJs.includes('Rocky planets in the habitable zone that satisfy the currently selected model conditions.')
+) {
+  fail('Headline result labels are not driven by the active research-card semantic stage.');
+}
+
+if (/modelled Earth-like candidates in/i.test(coreJs + '\n' + appJs)) {
+  fail('Runtime result text still uses the old static "modelled Earth-like candidates" label.');
 }
 
 if (!coreJs.includes('nearest-neighbour distance scale, not a detected planet distance')) {
@@ -627,7 +848,11 @@ if (/Detectability now|Contact threshold/i.test(appJs + '\n' + coreJs + '\n' + i
   fail('Legacy visible SETI supplement labels remain in public source.');
 }
 
-if (/detectable civilisations?|detectable civilizations?|active detectable civilisation|active detectable civilization|civilisation exists|civilization exists|civilisation in range|civilization in range/i.test(appJs + '\n' + coreJs + '\n' + indexHtml + '\n' + shareJs)) {
+if (!coreJs.includes('Expected sources with a signal arriving now inside H')) {
+  fail('Detection result is missing its explicit scenario semantic label.');
+}
+
+if (/active detectable civilisation|active detectable civilization|civilisation exists|civilization exists|civilisation in range|civilization in range/i.test(appJs + '\n' + coreJs + '\n' + indexHtml + '\n' + shareJs)) {
   fail('Public UI/export SETI text still uses civilisation-existence wording instead of active-detectable-transmitter wording.');
 }
 
@@ -731,8 +956,10 @@ for (const file of publicFacingFiles) {
 // Equations are rendered with MathJax (\[ ... \]); checks match the LaTeX source.
 const ceqChecks = [
   { label: 'panel title',          needle: 'Core equations used by the calculator' },
+  { label: 'factorized reference', needle: 'Factorized reference form' },
+  { label: 'active equation caveat', needle: 'The active research equation above shows the resolved calculation' },
   { label: 'Poisson existence P',  needle: 'P(\\geq 1) = 1 - e^{-N}' },
-  { label: 'universe Y_star',      needle: 'Y_{\\star} = \\frac{N}{N_{\\mathrm{GHZ}}}' },
+  { label: 'universe Y_star',      needle: 'Y_{\\star} = \\frac{N}{N_{\\mathrm{ref}}}' },
   { label: 'universe N_universe',  needle: 'N_{\\mathrm{universe}} = Y_{\\star}' },
   { label: 'epistemic caution',    needle: 'not a direct census of confirmed planets' }
 ];

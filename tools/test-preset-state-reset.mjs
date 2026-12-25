@@ -205,8 +205,8 @@ function createHarness() {
   elements.get('model-3d-disk').checked = true;
   elements.get('model-3d-sphere').checked = true;
   elements.get('adv_scale_length').value = '2.6';
-  elements.get('adv_ghz_inner').value = '4.0';
-  elements.get('adv_ghz_outer').value = '13.0';
+  elements.get('adv_ghz_inner').value = '7.0';
+  elements.get('adv_ghz_outer').value = '9.0';
   elements.get('adv_met_thresh').value = '-1.0';
   elements.get('adv_radial_bins').value = '100';
   elements.get('adv_temporal_R').value = '8.0';
@@ -496,7 +496,7 @@ function cleanPresetOutput(presetKey) {
   // The bounds descriptor uses the preset-specific Pessimist label.
   if (
     almostEqual(central, min) &&
-    descriptor.label === 'Scenario-local preset uncertainty' &&
+    descriptor.label === 'Baseline-local uncertainty' &&
     descriptor.mode === 'presetLocal'
   ) {
     pass('Pessimist loads with scenario-local preset MC label.');

@@ -25,7 +25,7 @@ const {
 const PARAMETER_ORDER = SCIENTIFIC_PARAMETER_REGISTRY.parameterOrder;
 const PARAMETER_MAP = SCIENTIFIC_PARAMETER_REGISTRY.parameters;
 const PRESET_NAMES = Object.keys(SCIENTIFIC_PARAMETER_REGISTRY.presets);
-const OCCURRENCE_MODES = [null, 'pre', 'post', 'bryson_eta_direct'];
+const OCCURRENCE_MODES = [null, 'pre', 'post'];
 const ADV_MODULE_KEYS = [
   'hostChannels',
   'atmRet',
@@ -609,16 +609,10 @@ function loadCalculator() {
         const normalized = mode || null;
         if (normalized && !BAYES[normalized]) throw new Error('Unknown occurrence mode: ' + normalized);
         astronomyOverrideMode = normalized;
-        if (normalized && BAYES[normalized].occurrence_mode === 'eta_earth_direct') {
-          etaEarthBrysonValue = Number.isFinite(Number(BAYES[normalized].eta_earth_bryson))
-            ? Number(BAYES[normalized].eta_earth_bryson)
-            : ETA_EARTH_BRYSON_DEFAULT;
-        }
         if (normalized) applyAstronomyPriorModel(normalized);
         [
           ['bayes-pre', 'pre'],
-          ['bayes-post', 'post'],
-          ['bayes-eta', 'bryson_eta_direct']
+          ['bayes-post', 'post']
         ].forEach(([id, key]) => {
           const el = document.getElementById(id);
           if (el) el.setAttribute('aria-pressed', normalized === key ? 'true' : 'false');
@@ -629,7 +623,6 @@ function loadCalculator() {
         return {
           overlay: state.occurrenceOverlayMode || null,
           mode: state.occurrenceMode || null,
-          etaEarthBryson: state.etaEarth_used ?? null,
           occurrenceTerm: state.occurrenceTerm_used ?? null,
           replacedTerms: state.replacedTerms || []
         };
@@ -774,7 +767,6 @@ function loadCalculator() {
           occurrence: {
             overlay: modelState.occurrenceOverlayMode || null,
             mode: modelState.occurrenceMode || null,
-            etaEarthBryson: modelState.etaEarth_used ?? null,
             occurrenceTerm: modelState.occurrenceTerm_used ?? null,
             replacedTerms: modelState.replacedTerms || []
           },
@@ -1155,7 +1147,10 @@ export async function runRandomUiOracleFuzz(outDir, options = {}) {
       counters.gui_deterministic_checks += 1;
       counters.full_gui_checks += 1;
       if (resolved.resultAffectingAdvancedActive) counters.advanced_state_checks += 1;
-      if (resolved.occurrence?.overlay || resolved.occurrence?.mode === 'eta_earth_direct') counters.occurrence_state_checks += 1;
+      if (resolved.occurrence?.mode !== 'factorized') {
+        throw new Error(`Unexpected occurrence mode at step ${counters.steps}: ${resolved.occurrence?.mode}`);
+      }
+      if (resolved.occurrence.overlay) counters.occurrence_state_checks += 1;
       if (resolved.galaxy?.enabled) counters.galaxy_state_checks += 1;
       if (!Number.isFinite(resolved.deterministic) || resolved.deterministic < 0) {
         throw new Error(`Deterministic result is invalid at step ${counters.steps}: ${resolved.deterministic}`);

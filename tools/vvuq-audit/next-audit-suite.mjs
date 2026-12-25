@@ -39,7 +39,7 @@ const AUDIT_CATALOG = [
   { id: 1, key: 'metamorphic-property-invariants', title: 'Metamorphic / property-based invariant audit' },
   { id: 2, key: 'ui-state-display-metamorphic', title: 'UI -> internal state -> display metamorphic audit' },
   { id: 3, key: 'export-metamorphic', title: 'Export metamorphic audit' },
-  { id: 4, key: 'bryson-direct-exclusivity', title: 'Bryson/direct occurrence exclusivity audit' },
+  { id: 4, key: 'factorized-occurrence', title: 'Factorized occurrence and legacy metadata audit' },
   { id: 5, key: 'advanced-modules-metamorphic', title: 'Advanced modules metamorphic audit' },
   { id: 6, key: 'preset-restoration-invariants', title: 'Preset restoration invariant audit' },
   { id: 7, key: 'monte-carlo-distribution-invariants', title: 'Monte Carlo distribution invariant audit' },
@@ -229,28 +229,25 @@ async function runCoreMetamorphicAudit(outDir, options = {}) {
   api.setPreset('kepler');
   const baseOccurrenceInputs = api.resolveInputsForCalculation();
   const factorized = baseOccurrenceInputs.N_p_star * baseOccurrenceInputs.f_composition * baseOccurrenceInputs.f_orbit;
-  api.setAstronomyOverrideMode('bryson_eta_direct');
-  const directState = api.buildResolvedModelState();
-  const directValue = centralDeterministic(api);
-  setValue(elements, 'N_p_star', baseOccurrenceInputs.N_p_star * 5);
-  setValue(elements, 'f_composition', 0.01);
-  setValue(elements, 'f_orbit', 0.01);
-  const directAfterVisibleFactorChange = centralDeterministic(api);
-  check(rows, 'Bryson direct mode reports eta_earth_direct state', directState.occurrenceMode === 'eta_earth_direct', {
-    occurrenceMode: directState.occurrenceMode
-  });
-  check(rows, 'Bryson direct occurrence term equals eta Earth value', near(directState.occurrenceTerm_used, directState.etaEarth_used), {
-    occurrenceTerm: directState.occurrenceTerm_used,
-    etaEarth: directState.etaEarth_used
-  });
-  check(rows, 'Bryson direct preserves factorized occurrence as diagnostic only', near(directState.factorizedOccurrenceTerm_visible, factorized), {
-    factorized,
-    diagnostic: directState.factorizedOccurrenceTerm_visible
-  });
-  check(rows, 'Bryson direct result is invariant to visible bypassed occurrence fields', near(directAfterVisibleFactorChange, directValue), {
-    directValue,
-    afterVisibleFieldChange: directAfterVisibleFactorChange
-  });
+  const state = api.buildResolvedModelState();
+  const baseline = centralDeterministic(api);
+  check(rows, 'factorized occurrence is the only active product', state.occurrenceMode === 'factorized' &&
+    near(state.occurrenceTerm_used, factorized) && near(state.factorizedOccurrenceTerm_visible, factorized),
+    { factorized, occurrenceTerm: state.occurrenceTerm_used, occurrenceMode: state.occurrenceMode });
+  const legacy = { ...baseOccurrenceInputs, _occurrence_mode: 'eta_earth_direct', _eta_earth_bryson: 0.60 };
+  const withLegacy = api.computePlanetsAdvanced(legacy);
+  check(rows, 'retired occurrence metadata cannot bypass factorized inputs', near(withLegacy, baseline),
+    { baseline, withLegacy });
+  for (const key of ['N_p_star', 'f_composition', 'f_orbit', 'f_size']) {
+    const half = baseOccurrenceInputs[key] / 2;
+    setValue(elements, key, half);
+    const changed = centralDeterministic(api);
+    const changedLegacy = api.computePlanetsAdvanced({ ...legacy, [key]: half });
+    check(rows, `halving ${key} halves the product even with retired metadata`,
+      baseline > 0 && near(changed, baseline / 2) && near(changedLegacy, baseline / 2),
+      { baseline, changed, changedLegacy });
+    setValue(elements, key, baseOccurrenceInputs[key]);
+  }
 
   for (const moduleKey of RESULT_AFFECTING_ADVANCED_MODULES) {
     api.resetAdvancedModules();
@@ -331,7 +328,9 @@ async function runUiStateDisplayMetamorphicAudit(outDir) {
   runScenario('baseline preset');
   runScenario('N_GHZ scaled display/state', () => setValue(elements, 'N_GHZ', 10000000000));
   runScenario('advanced module display/state', () => api.setAdvancedModule('atmRet', true));
-  runScenario('Bryson direct display/state', () => api.setAstronomyOverrideMode('bryson_eta_direct'));
+  for (const overlay of ['pre', 'post']) {
+    runScenario(`factorized ${overlay} overlay display/state`, () => api.setAstronomyOverrideMode(overlay));
+  }
 
   const mc = api.monteCarloCalculate({ samples: 96, seed: 9705, updateUi: true });
   const mcDisplay = document.getElementById('monteCarloResult').innerHTML;

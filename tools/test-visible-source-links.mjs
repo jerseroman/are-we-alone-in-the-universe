@@ -80,7 +80,7 @@ function getSourceLinks(markup) {
 
 const requiredCardSources = new Map([
   ['N_GHZ', ['Lineweaver et al. 2004']],
-  ['f_sun_type', ['Henry 2006', 'Gaia DR3 2022/2023']],
+  ['f_sun_type', ['Henry 2006', 'Reylé et al. 2021']],
   ['f_sun_age', ['Lineweaver et al. 2004']],
   ['f_stability', ['Lissauer et al. 2011', 'Steffen et al. 2012', 'Tamayo et al. 2020']],
   ['f_complex_life', ['Sandberg et al. 2018', 'Kipping 2020']]

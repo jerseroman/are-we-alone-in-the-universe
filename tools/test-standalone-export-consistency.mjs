@@ -78,23 +78,23 @@ function assertMatches(label, text, pattern, description) {
 
 function validateOperatorParity(label, html, sourceBundle) {
   const requiredSlashSeparatorStrings = [
-    'Kepler/Gaia / Bryson',
+    "label: 'Kepler/Gaia'",
     'Consensus / Lineweaver',
     'High-End / Literature Bounds',
-    'Modified preset-local uncertainty / Uses visible bounds for edited fields and preset-local uncertainty for unchanged preset fields',
+    'Research-local uncertainty / Uses visible bounds for changed fields and baseline-local uncertainty for unchanged fields',
     'Custom input uncertainty / Uses visible input bounds',
-    'Global exploratory envelope / Not local preset uncertainty',
+    'Global exploratory envelope / Not local baseline uncertainty',
     'Log-sensitivity score: ${d.score.toFixed(0)} / signed correlation',
     '${MC_SIMULATION_CLASS_LABEL} / ${samplingEngineLabel} / ${distributionLabel} / ',
-    "result.N_samples + ' base samples / ' + result.activeIds.length + ' uncertain params'",
-    'Computed N_GHZ = ${details.N_GHZ.toLocaleString()} stars / GHZ = ${details.innerKpc.toFixed(1)}~${details.outerKpc.toFixed(1)} kpc',
-    'Formula: N̂ = (N<sub>Earth-like</sub> × f<sub>tx</sub> × range-gate) × (L / T<sub>galaxy</sub>)<br>P(≥1) = 1 − e<sup>−N̂</sup><br>',
-    '1 / within light-travel reach',
-    '0 / outside light-travel reach',
-    'Step 0 / Civilisation prior',
-    'Step 1 / Distance barrier',
-    'Step 2 / Timing barrier',
-    'Combined result / Poisson mean of detectable transmitters now'
+    "${designs} × ${result.N_samples} base pairs / ${result.activeIds.length} uncertain inputs",
+    'Computed N_GHZ = ${fmtN(details.N_GHZ)} weighted stars / GHZ = ${details.innerKpc.toFixed(1)}~${details.outerKpc.toFixed(1)} kpc. ',
+    'Formula: N̂ = (N<sub>model</sub> × f<sub>tx</sub> × assumed H range-gate) × p<sub>arrive</sub>(d<sub>Earth</sub>)<br>P(≥1 signal arriving now) = 1 − e<sup>−N̂</sup><br>',
+    '1 / inside assumed H reach',
+    '0 / outside assumed H reach',
+    'Step 0 / Transmitter prior',
+    'Step 1 / Assumed search reach H',
+    'Step 2 / Arrival-time overlap',
+    'Combined result / '
   ];
 
   for (const needle of requiredSlashSeparatorStrings) {
@@ -118,8 +118,8 @@ function validateOperatorParity(label, html, sourceBundle) {
     pass(`${label}: middle-dot separators are consistent between source and export (${htmlDotCount}).`);
   }
 
-  const intendedFormula = 'ρ<sub>det</sub>/π';
-  assertIncludes(label, html, intendedFormula);
+  assertIncludes(label, html, 'Finite 2D Poisson annulus: d̄ = E[D | at least one arriving-signal source on the full GHZ]');
+  assertNotMatches(label, html, /ρ<sub>det<\/sub>\/π/, 'obsolete unbounded-plane nearest-distance formula');
 }
 
 function validateSeedAndDuplicateLogic(label, html, sourceBundle) {
@@ -257,6 +257,8 @@ function smokeTestShareSeedMetadata() {
     isXEnabled: false,
     ADV: { enabled: false, modules: {} },
     isGalaxySettingsEnabled: false,
+    getPopulationInputError() { return null; },
+    getGalacticDensityConfigurationError() { return ''; },
     galaxyScalingMode: 'manual',
     MW_TOTAL_STARS: 200000000000,
     MW_DEFAULT_GHZ_FRACTION: 0.05,
@@ -304,6 +306,9 @@ function smokeTestShareSeedMetadata() {
     },
     getActiveDistanceSnapshot() {
       return {};
+    },
+    getConditionalPhysicsSnapshot() {
+      return { atmosphere: { active: false }, tilt: { active: false } };
     },
     getMonteCarloState() {
       return 'not-run';
@@ -358,6 +363,27 @@ function smokeTestShareSeedMetadata() {
 }
 
 function validateStandalone(label, html, sourceBundle, keepTemp) {
+  // The decorative SVG image must travel with the single-file export, rather
+  // than depending on the repository-relative artwork path after download.
+  const artworkTag = html.match(/<image\b(?=[^>]*\bid="galaxy-annulus-artwork")[^>]*>/i)?.[0];
+  const artworkBase64 = artworkTag?.match(/\bhref="data:image\/png;base64,([A-Za-z0-9+/=]+)"/i)?.[1];
+  if (!artworkBase64) {
+    fail(`${label}: the galaxy illustration is not an embedded PNG data URI.`);
+  } else {
+    const decoded = Buffer.from(artworkBase64, 'base64');
+    const local = fs.readFileSync(path.join(root, 'assets/images/galaxy-face-on-illustration-v3.png'));
+    const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    if (!decoded.subarray(0, pngSignature.length).equals(pngSignature) || !decoded.equals(local)) {
+      fail(`${label}: the embedded galaxy PNG does not exactly match the local artwork bytes.`);
+    } else {
+      pass(`${label}: the embedded galaxy PNG exactly matches the ${local.length}-byte local artwork.`);
+    }
+  }
+  if (html.includes('assets/images/galaxy-face-on-illustration-v3.png')) {
+    fail(`${label}: the repository-relative galaxy artwork path remains in the standalone export.`);
+  } else {
+    pass(`${label}: the standalone galaxy image has no remaining local-file dependency.`);
+  }
   validateOperatorParity(label, html, sourceBundle);
   validateSeedAndDuplicateLogic(label, html, sourceBundle);
   validateMonteCarloChartExport(label, html, sourceBundle);

@@ -46,22 +46,19 @@ function buildPriorRows(registry) {
 }
 
 function buildDependencyRows(registry) {
-  const bryson = registry.observationalPriors?.bryson_eta_direct;
-  const replaced = new Set(bryson?.replaced_factorized_terms || []);
+  const occurrenceFactors = new Set(['N_p_star', 'f_composition', 'f_orbit']);
   return registry.parameterOrder.map(key => ({
     key,
     deterministic_product: key === 'f_complex_life' || key === 'f_x' ? 'conditional' : 'yes',
     preset_values: Object.values(registry.presets).every(preset => Object.hasOwn(preset.values || {}, key)) ? 'yes' : 'no',
     monte_carlo_sampling: 'yes',
-    occurrence_overlay_replaced_by_bryson_direct: yes(replaced.has(key)),
+    factorized_occurrence_term: yes(occurrenceFactors.has(key)),
     export_state: 'yes',
     ui_source_registry: 'yes',
-    independence_assumption: replaced.has(key)
-      ? 'bypassed by direct eta-Earth occurrence in Bryson mode'
-      : 'factorized as conditionally independent inside the internal model',
+    independence_assumption: 'factorized as conditionally independent inside the internal model',
     likely_overlap_group: key === 'f_H2O' || key === 'f_magnetosphere' || key === 'f_stability'
       ? 'habitability-retention overlap'
-      : key === 'f_composition' || key === 'f_orbit' || key === 'N_p_star'
+      : occurrenceFactors.has(key)
         ? 'occurrence-rate overlap'
         : key === 'f_rotation' || key === 'f_tilt' || key === 'f_lunar_stability'
           ? 'climate/dynamical-stability overlap'
@@ -113,9 +110,13 @@ function validateRegistry(registry, priorRows) {
     }
   }
 
-  const bryson = registry.observationalPriors?.bryson_eta_direct;
-  for (const key of bryson?.replaced_factorized_terms || []) {
-    if (!orderedKeys.has(key)) failures.push(`Bryson direct replacement references unknown parameter ${key}`);
+  for (const [mode, prior] of Object.entries(registry.observationalPriors || {})) {
+    if (!['pre', 'post'].includes(mode)) failures.push(`unexpected occurrence overlay: ${mode}`);
+    for (const key of Object.keys(prior.values || {})) {
+      if (!orderedKeys.has(key) || !['f_composition', 'f_orbit'].includes(key)) {
+        failures.push(`occurrence overlay ${mode} contains an unsupported field: ${key}`);
+      }
+    }
   }
 
   if (!priorRows.length) failures.push('prior table has no rows');
@@ -168,9 +169,9 @@ export async function runPriorAndDependencyAudit(outDir) {
     '',
     `Status: **${summary.status}**`,
     '',
-    '| Parameter | Deterministic product | Preset values | Monte Carlo sampling | Bryson direct replacement | Export state | UI source registry |',
+    '| Parameter | Deterministic product | Preset values | Monte Carlo sampling | Factorized occurrence term | Export state | UI source registry |',
     '| --- | --- | --- | --- | --- | --- | --- |',
-    ...dependencyRows.map(row => `| ${md(row.key)} | ${md(row.deterministic_product)} | ${md(row.preset_values)} | ${md(row.monte_carlo_sampling)} | ${md(row.occurrence_overlay_replaced_by_bryson_direct)} | ${md(row.export_state)} | ${md(row.ui_source_registry)} |`)
+    ...dependencyRows.map(row => `| ${md(row.key)} | ${md(row.deterministic_product)} | ${md(row.preset_values)} | ${md(row.monte_carlo_sampling)} | ${md(row.factorized_occurrence_term)} | ${md(row.export_state)} | ${md(row.ui_source_registry)} |`)
   ].join('\n'));
 
   await writeText(path.join(outDir, 'dependency-independence-matrix.md'), [
@@ -178,9 +179,9 @@ export async function runPriorAndDependencyAudit(outDir) {
     '',
     `Status: **${summary.status}**`,
     '',
-    '| Parameter | Independence assumption | Likely overlap group | Bryson direct replacement |',
+    '| Parameter | Independence assumption | Likely overlap group | Factorized occurrence term |',
     '| --- | --- | --- | --- |',
-    ...dependencyRows.map(row => `| ${md(row.key)} | ${md(row.independence_assumption)} | ${md(row.likely_overlap_group)} | ${md(row.occurrence_overlay_replaced_by_bryson_direct)} |`)
+    ...dependencyRows.map(row => `| ${md(row.key)} | ${md(row.independence_assumption)} | ${md(row.likely_overlap_group)} | ${md(row.factorized_occurrence_term)} |`)
   ].join('\n'));
 
   await writeJson(path.join(outDir, 'prior-dependency-summary.json'), summary);

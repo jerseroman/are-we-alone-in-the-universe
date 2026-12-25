@@ -107,7 +107,7 @@ function Get-AuditCounters {
     TotalCalculations = 0
     PythonOracleSamples = 0
     AdvancedCases = 0
-    OccurrenceDirectCases = 0
+    LegacyOccurrenceMetadataCases = 0
     MaxRate = 0
     Failures = 0
   }
@@ -118,7 +118,7 @@ function Get-AuditCounters {
     $rawCore.CompletedCalculations = Add-Number $rawCore.CompletedCalculations (Value-OrDefault $item.raw_random_calculations $item.calculations)
     $rawCore.PythonOracleSamples = Add-Number $rawCore.PythonOracleSamples $item.python_oracle_sample_cases
     $rawCore.AdvancedCases = Add-Number $rawCore.AdvancedCases $item.advanced_cases
-    $rawCore.OccurrenceDirectCases = Add-Number $rawCore.OccurrenceDirectCases $item.occurrence_direct_cases
+    $rawCore.LegacyOccurrenceMetadataCases = Add-Number $rawCore.LegacyOccurrenceMetadataCases $item.legacy_occurrence_metadata_cases
     $rawCore.MaxRate = [math]::Max($rawCore.MaxRate, [double](Value-OrDefault $item.calculations_per_second 0))
     if ($item.status -ne 'PASS') { $rawCore.Failures += 1 }
   }
@@ -130,7 +130,7 @@ function Get-AuditCounters {
     $rawCore.ActiveCalculations = Add-Number $rawCore.ActiveCalculations (Value-OrDefault $item.raw_random_calculations $item.calculations)
     $rawCore.PythonOracleSamples = Add-Number $rawCore.PythonOracleSamples $item.python_oracle_sample_cases
     $rawCore.AdvancedCases = Add-Number $rawCore.AdvancedCases $item.advanced_cases
-    $rawCore.OccurrenceDirectCases = Add-Number $rawCore.OccurrenceDirectCases $item.occurrence_direct_cases
+    $rawCore.LegacyOccurrenceMetadataCases = Add-Number $rawCore.LegacyOccurrenceMetadataCases $item.legacy_occurrence_metadata_cases
     $rawCore.MaxRate = [math]::Max($rawCore.MaxRate, [double](Value-OrDefault $item.calculations_per_second 0))
     if ($item.status -eq 'FAIL') { $rawCore.Failures += 1 }
   }
@@ -369,14 +369,14 @@ function Write-Dashboard {
   Write-Host ""
   Write-Host "High-throughput raw calculation counters"
   Write-Host ("Raw random calcs:   {0,12}   completed: {1,12}   active: {2,12}" -f $counters.RawCore.TotalCalculations, $counters.RawCore.CompletedCalculations, $counters.RawCore.ActiveCalculations)
-  Write-Host ("Python samples:     {0,12}   advanced cases: {1,12}   occurrence direct: {2,12}" -f $counters.RawCore.PythonOracleSamples, $counters.RawCore.AdvancedCases, $counters.RawCore.OccurrenceDirectCases)
+  Write-Host ("Python samples:     {0,12}   advanced cases: {1,12}   legacy metadata: {2,12}" -f $counters.RawCore.PythonOracleSamples, $counters.RawCore.AdvancedCases, $counters.RawCore.LegacyOccurrenceMetadataCases)
   Write-Host ("Raw fuzz runs:      {0,12}   max rate/s: {1,12}   failures: {2,5}" -f $counters.RawCore.Runs, $counters.RawCore.MaxRate, $counters.RawCore.Failures)
   Write-Host ""
   Write-Host "Random UI + Python oracle counters"
   Write-Host ("Random fuzz runs:   {0,8}   random GUI calculations/steps: {1,10}" -f $counters.Random.Runs, $counters.Random.Steps)
   Write-Host ("GUI checks:         {0,8}   Python oracle cases:          {1,10}   oracle batches: {2,8}" -f $counters.Random.GuiChecks, $counters.Random.OracleCases, $counters.Random.OracleBatches)
   Write-Host ("MC GUI runs:        {0,8}   MC GUI checks:                {1,10}" -f $counters.Random.MonteCarloRuns, $counters.Random.MonteCarloGuiChecks)
-  Write-Host ("Advanced checks:    {0,8}   Occurrence/Bryson checks:     {1,10}   Galaxy checks: {2,8}" -f $counters.Random.AdvancedChecks, $counters.Random.OccurrenceChecks, $counters.Random.GalaxyChecks)
+  Write-Host ("Advanced checks:    {0,8}   Occurrence overlay checks:     {1,10}   Galaxy checks: {2,8}" -f $counters.Random.AdvancedChecks, $counters.Random.OccurrenceChecks, $counters.Random.GalaxyChecks)
   Write-Host ""
   Write-Host "Special audit profile counters"
   Write-Host ("Replay runs:        {0,8}   replay trace rows: {1,8}   mismatches: {2,5}" -f $counters.Replay.Runs, $counters.Replay.TraceRows, $counters.Replay.Mismatches)
@@ -450,13 +450,13 @@ function Write-FinalMonitorReport {
     ("| Raw random calculations | ``{0}`` |" -f $Counters.RawCore.TotalCalculations),
     ("| Raw Python oracle sample cases | ``{0}`` |" -f $Counters.RawCore.PythonOracleSamples),
     ("| Raw advanced-factor cases | ``{0}`` |" -f $Counters.RawCore.AdvancedCases),
-    ("| Raw occurrence-direct cases | ``{0}`` |" -f $Counters.RawCore.OccurrenceDirectCases),
+    ("| Raw cases with obsolete occurrence metadata | ``{0}`` |" -f $Counters.RawCore.LegacyOccurrenceMetadataCases),
     ("| Random GUI calculations / steps | ``{0}`` |" -f $Counters.Random.Steps),
     ("| GUI deterministic checks | ``{0}`` |" -f $Counters.Random.GuiChecks),
     ("| Python oracle cases | ``{0}`` |" -f $Counters.Random.OracleCases),
     ("| Monte Carlo GUI checks | ``{0}`` |" -f $Counters.Random.MonteCarloGuiChecks),
     ("| Advanced module checks | ``{0}`` |" -f $Counters.Random.AdvancedChecks),
-    ("| Occurrence/Bryson checks | ``{0}`` |" -f $Counters.Random.OccurrenceChecks),
+    ("| Occurrence overlay checks | ``{0}`` |" -f $Counters.Random.OccurrenceChecks),
     ("| Galaxy checks | ``{0}`` |" -f $Counters.Random.GalaxyChecks),
     ("| Replay trace rows | ``{0}`` |" -f $Counters.Replay.TraceRows),
     ("| Boundary edge steps | ``{0}`` |" -f $Counters.Boundary.EdgeSteps),

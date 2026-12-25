@@ -107,8 +107,8 @@ const MUTATIONS = [
   {
     id: 'mc-bounds-mode-label-stale',
     file: 'src/calculator-core.js',
-    find: "modifiedPresetLocal: 'Modified preset-local uncertainty / Uses visible bounds for edited fields and preset-local uncertainty for unchanged preset fields',",
-    replace: "modifiedPresetLocal: 'Global exploratory envelope / Not local preset uncertainty',",
+    find: "modifiedPresetLocal: 'Research-local uncertainty / Uses visible bounds for changed fields and baseline-local uncertainty for unchanged fields',",
+    replace: "modifiedPresetLocal: 'Global exploratory envelope / Not local baseline uncertainty',",
     tests: [['npm', ['run', 'test:standalone-export']]]
   }
 ];

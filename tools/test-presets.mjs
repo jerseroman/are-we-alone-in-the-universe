@@ -128,11 +128,7 @@ function createHarness() {
   for (const id of [
     'bayes-pre',
     'bayes-post',
-    'bayes-eta',
     'bayes-note',
-    'eta-replaced-N_p_star',
-    'eta-replaced-f_composition',
-    'eta-replaced-f_orbit',
     'preset-description',
     'complex-life-toggle',
     'x-toggle'
@@ -167,6 +163,7 @@ function createHarness() {
   });
 
   vm.runInContext(coreSource, context, { filename: 'src/calculator-core.js' });
+  vm.runInContext(shareSource, context, { filename: 'src/share.js' });
   vm.runInContext(accessibilitySource, context, { filename: 'src/accessibility.js' });
   vm.runInContext(appSource, context, { filename: 'src/app.js' });
   vm.runInContext(
@@ -182,8 +179,10 @@ function createHarness() {
         getScenarioState,
         getAstronomyOverrideMode: () => astronomyOverrideMode,
         getActiveOccurrenceMode,
-        getActiveEtaEarthBryson,
         getAstronomyPriorExportSnapshot,
+        buildParameterExportSnapshot,
+        buildOccurrenceExportSnapshot,
+        getResolvedModelStateForExport,
         resolveOccurrenceTerm,
         getInputs,
         applyAdvancedModules,
@@ -251,6 +250,15 @@ const harness = createHarness();
 const runtimePresetKeys = Object.keys(harness.PRESETS).sort();
 const uiPresetKeys = extractUiPresetKeys();
 
+for (const [source, overlays] of Object.entries({
+  runtime: harness.BAYES,
+  registry: SCIENTIFIC_PARAMETER_REGISTRY.observationalPriors
+})) {
+  const keys = Object.keys(overlays || {}).sort();
+  if (arrayEqual(keys, ['post', 'pre'])) pass(`${source} supports only the two factorized overlays.`);
+  else fail(`Unexpected ${source} occurrence options: ${keys.join(', ')}.`);
+}
+
 const startupLoadMatch = /window\.addEventListener\(['"]load['"][\s\S]*?loadPreset\(['"]([^'"]+)['"]\)/m.exec(appSource);
 if (startupLoadMatch && startupLoadMatch[1] === 'kepler') {
   pass('Startup default preset is Kepler/Gaia.');
@@ -260,7 +268,7 @@ if (startupLoadMatch && startupLoadMatch[1] === 'kepler') {
 
 const initialDescriptionMatch = /<div class=["']preset-description["'] id=["']preset-description["']>\s*([\s\S]*?)\s*<\/div>/m.exec(indexSource);
 const initialDescription = initialDescriptionMatch ? initialDescriptionMatch[1].replace(/\s+/g, ' ').trim() : '';
-if (initialDescription.includes('Kepler/Gaia / Bryson') && !initialDescription.includes('Consensus / Lineweaver')) {
+if (initialDescription.includes('Kepler/Gaia') && !initialDescription.includes('Consensus / Lineweaver')) {
   pass('Initial preset description matches the Kepler/Gaia default.');
 } else {
   fail(`Initial preset description does not match Kepler/Gaia default: ${initialDescription}`);
@@ -420,6 +428,11 @@ for (const mode of ['pre', 'post']) {
     fail(`setBayesian('${mode}') export metadata is wrong: ${JSON.stringify(snap)}.`);
   }
 
+  if (harness.setBayesian('bryson_eta_direct') !== false ||
+      harness.getAstronomyOverrideMode() !== mode ||
+      JSON.stringify(harness.getAstronomyPriorExportSnapshot()) !== JSON.stringify(snap)) {
+    fail(`Retired direct request did not preserve the active '${mode}' overlay.`);
+  }
   harness.clearAstronomyOverride();
   const centralAfterClear = readValues(harness.elements, centralIds);
   for (const key of centralIds) {
@@ -437,7 +450,8 @@ for (const mode of ['pre', 'post']) {
 writeRegistryDefaults(harness.elements);
 harness.loadPreset('kepler');
 const keplerBeforeBryson = readValues(harness.elements, centralIds);
-harness.setBayesian('bryson_eta_direct');
+const keplerBeforeRetiredMode = harness.computePlanetsAdvanced(harness.applyAdvancedModules(harness.getInputs()));
+const rejected = harness.setBayesian('bryson_eta_direct') === false;
 const brysonAfter = readValues(harness.elements, centralIds);
 
 for (const key of centralIds) {
@@ -446,33 +460,39 @@ for (const key of centralIds) {
   }
 }
 if (
-  harness.getAstronomyOverrideMode() === 'bryson_eta_direct' &&
-  harness.getActiveOccurrenceMode() === 'eta_earth_direct' &&
-  harness.getActiveEtaEarthBryson() === 0.60 &&
-  harness.resolveOccurrenceTerm({ N_p_star: 100, f_composition: 100, f_orbit: 100 }) === 0.60
+  rejected && harness.getAstronomyOverrideMode() === null &&
+  harness.getActiveOccurrenceMode() === 'factorized'
 ) {
-  pass('Bryson η⊕ direct mode uses eta_earth_bryson=0.60 and bypasses factorized occurrence fields.');
+  pass('The retired Bryson direct activation is rejected and leaves factorized occurrence active.');
 } else {
-  fail('Bryson η⊕ direct mode did not resolve to eta_earth_bryson=0.60.');
+  fail('The retired Bryson direct mode was unexpectedly activated.');
 }
 
-const keplerBrysonDirectDeterministic = harness.computePlanetsAdvanced(harness.applyAdvancedModules(harness.getInputs()));
-if (almostEqual(keplerBrysonDirectDeterministic, 252598.5, 1e-10)) {
-  pass('Bryson η⊕ direct on Kepler/Gaia remains approximately 252,598.5.');
+const legacyInputs = { ...harness.getInputs(), _occurrence_mode: 'eta_earth_direct', _eta_earth_bryson: 0.60 };
+const afterRejectedRequest = harness.computePlanetsAdvanced(harness.applyAdvancedModules(harness.getInputs()));
+const withLegacyMetadata = harness.computePlanetsAdvanced(harness.applyAdvancedModules(legacyInputs));
+if (almostEqual(afterRejectedRequest, keplerBeforeRetiredMode, 1e-10) &&
+    almostEqual(harness.resolveOccurrenceTerm(legacyInputs), 1.6 * 0.25 * 0.21) &&
+    almostEqual(withLegacyMetadata, keplerBeforeRetiredMode, 1e-10)) {
+  pass('Rejected Bryson activation preserves the factorized deterministic result and size factor.');
 } else {
-  fail(`Bryson η⊕ direct on Kepler/Gaia changed: ${keplerBrysonDirectDeterministic}.`);
+  fail(`Retired request or input metadata changed the factorized result: ${afterRejectedRequest}, ${withLegacyMetadata}.`);
 }
 
 const brysonSnap = harness.getAstronomyPriorExportSnapshot();
+const occurrenceExport = harness.buildOccurrenceExportSnapshot(harness.getResolvedModelStateForExport());
 if (
-  brysonSnap.astronomy_model_type === 'bryson_eta_earth_direct' &&
-  brysonSnap.occurrence_term_used === 'eta_earth_bryson_direct' &&
-  brysonSnap.eta_earth_bryson === 0.60 &&
-  Array.isArray(brysonSnap.replaced_factorized_terms)
+  brysonSnap.occurrence_mode === 'factorized' &&
+  brysonSnap.eta_earth_bryson === undefined &&
+  !Object.hasOwn(harness.buildParameterExportSnapshot(), 'eta_earth_bryson') &&
+  occurrenceExport.mode === 'factorized' && occurrenceExport.overlay_mode === null &&
+  occurrenceExport.eta_earth_used === null &&
+  Array.isArray(occurrenceExport.replaced_terms) && occurrenceExport.replaced_terms.length === 0 &&
+  Array.isArray(occurrenceExport.absorbed_terms) && occurrenceExport.absorbed_terms.length === 0
 ) {
-  pass('Bryson η⊕ direct export metadata identifies the direct occurrence term and replaced fields.');
+  pass('Export metadata remains factorized after a rejected Bryson activation.');
 } else {
-  fail(`Bryson η⊕ direct export metadata is wrong: ${JSON.stringify(brysonSnap)}.`);
+  fail(`Retired Bryson state leaked into export metadata: ${JSON.stringify({ brysonSnap, occurrenceExport })}.`);
 }
 
 harness.setBayesian('post');

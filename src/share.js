@@ -3,12 +3,25 @@ function copyToClipboard(event, sourceId = 'fermi-copy-source') {
   if (!source) return;
 
   const el = source.cloneNode(true);
+  el.querySelector?.('.universe-editor')?.remove();
+  // Plain text has no superscript styling: preserve powers of ten explicitly.
+  el.querySelectorAll?.('#universe-scale-result sup').forEach(power => {
+    power.textContent = '^' + power.textContent;
+  });
   const plain = el.innerText;
   const tt = byId('copy-tooltip');
 
   if (event && tt) {
-    tt.style.left = `${event.clientX + 10}px`;
-    tt.style.top = `${event.clientY - 30}px`;
+    // A keyboard-activated button reports a click at (0, 0); anchor the notice to the button.
+    let x = event.clientX;
+    let y = event.clientY;
+    if (!x && !y && event.currentTarget?.getBoundingClientRect) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      x = rect.left;
+      y = rect.top;
+    }
+    tt.style.left = `${x + 10}px`;
+    tt.style.top = `${y - 30}px`;
     tt.style.opacity = '1';
     setTimeout(() => {
       tt.style.opacity = '0';
@@ -25,8 +38,20 @@ function normalizeShareText(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
-function stripShareLead(text) {
-  return normalizeShareText(text).replace(/^(DETERMINISTIC|MONTE CARLO|DISTANCE)\s*[/•]\s*/i, '');
+function getShareOutputSemantics() {
+  return typeof getCurrentResultSemantics === 'function'
+    ? getCurrentResultSemantics()
+    : { nounPlural: 'model outputs', objectPlural: 'model outputs', headline: 'Estimated active model output' };
+}
+
+function getShareOutputPlural() {
+  const semantics = getShareOutputSemantics();
+  return semantics.objectPlural || semantics.nounPlural || 'model outputs';
+}
+
+function getShareOutputHeadline() {
+  const semantics = getShareOutputSemantics();
+  return semantics.headline || 'Estimated active model output';
 }
 
 function buildShareSummary() {
@@ -76,30 +101,29 @@ function getJSONDetectionBasis() {
 
 function buildJSONFermiContextSnapshot(detectionBasis) {
   const mode = detectionBasis?.mode || fermiMode;
-  const current = fermiContexts && fermiContexts[mode] ? fermiContexts[mode] : null;
-  const signalTravelYears = current && Number.isFinite(current.distLy) ? current.distLy : null;
+  const applicability = typeof getDistanceApplicability === 'function'
+    ? getDistanceApplicability() : { applicable: true, reason: '' };
+  const current = applicability.applicable && fermiContexts && fermiContexts[mode] ? fermiContexts[mode] : null;
+  // A projected separation is a valid population metric, not a light-travel time.
+  const signalTravelYears = Number.isFinite(current?.signalTravelYears) ? current.signalTravelYears : null;
   const roundTripYears = Number.isFinite(signalTravelYears) ? signalTravelYears * 2 : null;
   const hist = Number.isFinite(signalTravelYears) && typeof getHistoricalContext === 'function'
     ? getHistoricalContext(signalTravelYears)
     : null;
-  let tension = null;
-  if (Number.isFinite(signalTravelYears)) {
-    tension = 'low';
-    if (signalTravelYears <= 1000) tension = 'very high';
-    else if (signalTravelYears <= 10000) tension = 'high';
-    else if (signalTravelYears <= 50000) tension = 'moderate';
-  }
-
   return {
     basis: detectionBasis?.label || null,
     fermi_mode: mode,
-    tension,
+    distance_applicable: applicability.applicable,
+    distance_not_applicable_reason: applicability.applicable ? null : applicability.reason,
+    tension: null,
+    tension_omitted_reason: 'Distance alone cannot quantify Fermi-paradox tension.',
+    signal_travel_basis: signalTravelYears === null ? null : 'Hypothetical light-speed travel at the reference distance, not an observed transmitter.',
     signal_travel_years: signalTravelYears,
     round_trip_years: roundTripYears,
     historical_context: hist ? hist.text : null,
     historical_context_period: hist ? (hist.periodLabel || hist.period || null) : null,
     historical_context_omitted: hist ? false : true,
-    historical_context_omitted_reason: hist ? null : 'No finite displayed Fermi signal-travel distance is available for the current mode.'
+    historical_context_omitted_reason: !applicability.applicable ? applicability.reason : hist ? null : current?.travelOmittedReason || 'No finite displayed Fermi signal-travel distance is available for the current mode.'
   };
 }
 
@@ -124,38 +148,23 @@ function buildParameterExportSnapshot() {
       max: rawNumber(id + '_max', null)
     };
   });
-  if (typeof getActiveOccurrenceMode === 'function' && getActiveOccurrenceMode() === 'eta_earth_direct') {
-    params.eta_earth_bryson = {
-      label: SENS_LABELS.eta_earth_bryson,
-      mean: typeof getActiveEtaEarthBryson === 'function' ? getActiveEtaEarthBryson() : 0.60,
-      min: null,
-      max: null,
-      occurrence_role: 'direct_replacement_for_N_p_star_f_composition_f_orbit'
-    };
-  }
   return params;
 }
 
 function getResolvedModelStateForExport() {
   if (typeof buildResolvedModelState === 'function') return buildResolvedModelState();
-  const occurrenceMode = typeof getActiveOccurrenceMode === 'function'
-    ? getActiveOccurrenceMode()
-    : 'factorized';
   return {
     rawInputValues: {},
     visibleInputValues: {},
     calculationInputValues: {},
     N_GHZ_used: null,
     N_GHZ_source: typeof getNGHZSource === 'function' ? getNGHZSource() : null,
-    occurrenceMode,
+    occurrenceMode: 'factorized',
     occurrenceOverlayMode: typeof astronomyOverrideMode !== 'undefined' ? astronomyOverrideMode : null,
     occurrenceTerm_used: null,
-    etaEarth_used: occurrenceMode === 'eta_earth_direct' && typeof getActiveEtaEarthBryson === 'function'
-      ? getActiveEtaEarthBryson()
-      : null,
-    replacedTerms: occurrenceMode === 'eta_earth_direct'
-      ? ['N_p_star', 'f_composition', 'f_orbit']
-      : [],
+    etaEarth_used: null,
+    replacedTerms: [],
+    absorbedTerms: [],
     monteCarlo: {
       requestedBasisMode: null,
       resolvedBasisMode: null,
@@ -163,6 +172,20 @@ function getResolvedModelStateForExport() {
       uncertaintyBasisLabel: null
     },
     warnings: []
+  };
+}
+
+function buildOccurrenceExportSnapshot(state) {
+  return {
+    mode: 'factorized',
+    overlay_mode: state.occurrenceOverlayMode,
+    occurrence_term_used: state.occurrenceTerm_used,
+    occurrence_term_pre_advanced: state.occurrenceTerm_preAdvanced,
+    occurrence_term_final_used: state.occurrenceTerm_finalUsed,
+    // Keep the shared JSON schema readable by older clients.
+    eta_earth_used: null,
+    replaced_terms: [],
+    absorbed_terms: []
   };
 }
 
@@ -194,11 +217,194 @@ function updateShareButtons() {
   });
 }
 
+// Whitelist the calculator's own form fields. No markup, saved results, or
+// executable expressions are ever read back from an imported snapshot.
+function workspaceFields() {
+  return Array.from(document.querySelectorAll('input[id],select[id]')).filter(el =>
+    ['number', 'checkbox', 'select-one'].includes(el.type) &&
+    !el.matches('[data-workspace-only],[data-galaxy-annulus-control],[data-galaxy-diagnostic-control],[data-moon-tilt-dependence],#monteCarloChartFormat')
+  );
+}
+
+function captureWorkspaceSettings() {
+  const scenario = getScenarioState();
+  const fields = workspaceFields();
+  const controls = Object.fromEntries(fields.map(el =>
+    [el.id, el.type === 'checkbox' ? el.checked : el.value]));
+  if (simulationCompleted && Number.isInteger(lastMonteCarloRunMetadata?.seed)) {
+    controls['monte-carlo-seed'] = String(lastMonteCarloRunMetadata.seed);
+    controls['monte-carlo-seed-mode'] = 'fixed';
+  }
+  const draftFields = fields.filter(el => el.type === 'number' &&
+    ((controls[el.id] === '' && el.id !== 'monte-carlo-seed') ||
+      (isIndependentDraftField(el.id) && (el.validity.rangeUnderflow || el.validity.rangeOverflow))))
+    .map(el => el.id);
+  return {
+    version: 2, scenario: scenario.state, preset: scenario.originPreset || activePreset, overlay: astronomyOverrideMode,
+    controls, draftFields, filters: getResearchFilterState(),
+    calibrationChoices: Object.fromEntries(cardCalibrationState),
+    modules: Object.fromEntries(Object.entries(ADV.modules).map(([key, m]) => [key, !!m.enabled])),
+    dependence: getMoonTiltDependencePercent(), customGalaxy: isGalaxySettingsEnabled,
+    scaling: galaxyScalingMode, source: selectedGalacticDataSource, profile: appliedGalacticDensitySource,
+    galaxyGhzFractionTouched, overlayBaseline: scenarioFactorizedBaseline
+  };
+}
+
+function isIndependentDraftField(id) {
+  return ['detection-L', 'detection-H', 'detection-f_tx', 'universe-total-stars'].includes(id);
+}
+
+// Validate the full input without touching live controls. Use the same
+// checks before offering a file for download as when reading it back.
+function validateWorkspaceSettings(state) {
+  const check = (ok, field) => { if (!ok) throw new Error('Missing or invalid ' + field + '.'); };
+  check([1, 2].includes(state?.version) && state.controls && state.filters && state.modules, 'workspace version');
+  if (state.version === 1) {
+    // Default only fields introduced in 2.20. A missing original field remains an error.
+    // Use markup defaults, never the settings of the previously displayed run.
+    const controls = { ...state.controls };
+    for (const el of workspaceFields()) {
+      if (!el.matches('[data-statistics-control],.conditional-physics input,#detection-geometry,#universe-denominator,#universe-total-stars')) continue;
+      if (el.type === 'checkbox') controls[el.id] = el.defaultChecked;
+      else if (el.type === 'select-one') controls[el.id] = (Array.from(el.options).find(o => o.defaultSelected) || el.options[0]).value;
+      else controls[el.id] = el.defaultValue;
+    }
+    state = { ...state, controls };
+  }
+  // 2.20 used workspace v2 but did not yet support replicate checks.
+  if (!Object.hasOwn(state.controls, 'mc-replicate-precision') && byId('mc-replicate-precision')) {
+    state = { ...state, controls: { ...state.controls, 'mc-replicate-precision': false } };
+  }
+  check(state.galaxyGhzFractionTouched === undefined || typeof state.galaxyGhzFractionTouched === 'boolean', 'Galaxy X fraction origin');
+  check(typeof state.preset === 'string' && (state.preset === 'custom' || Object.hasOwn(PRESETS, state.preset)), 'preset');
+  check([null, 'pre', 'post'].includes(state.overlay), 'overlay');
+  check(typeof state.customGalaxy === 'boolean' && ['simple','radial','manual'].includes(state.scaling), 'galaxy');
+  check([null,'gaia','vvv','twomass','apogee'].includes(state.source) &&
+    (state.profile === null || (typeof state.profile === 'string' && globalThis.GalacticDensityProfiles?.getProfile(state.profile))), 'source');
+  check(state.dependence === null || (Number.isFinite(state.dependence) && state.dependence >= 0 && state.dependence <= 100), 'dependence');
+  const fields = workspaceFields();
+  const filters = Object.keys(getResearchFilterState());
+  const modules = Object.keys(ADV.modules);
+  const drafts = state.draftFields ?? [];
+  check(Array.isArray(drafts) && drafts.length <= fields.length &&
+    drafts.every(id => fields.some(el => el.id === id && el.type === 'number')), 'numeric drafts');
+  filters.forEach(id => check(typeof state.filters[id] === 'boolean', id));
+  modules.forEach(id => check(typeof state.modules[id] === 'boolean', id));
+  const numberAllowed = (el, v) => Number.isFinite(v) && Math.abs(v) <= 1e30 &&
+    (!el.min || v >= Number(el.min)) && (!el.max || v <= Number(el.max));
+  for (const el of fields) {
+    const v = state.controls[el.id];
+    if (el.type === 'checkbox') check(typeof v === 'boolean', el.id);
+    else if (el.type === 'select-one') check(Array.from(el.options).some(opt => opt.value === v && !opt.disabled), el.id);
+    else if (el.id !== 'monte-carlo-seed' || v !== '' || state.controls['monte-carlo-seed-mode'] !== 'random') {
+      // Drafts can preserve an explicit empty string, never a missing field.
+      // Signal and Universe controls can block their own output independently.
+      if (v === '' && drafts.includes(el.id)) continue;
+      const independentDraft = drafts.includes(el.id) && isIndependentDraftField(el.id);
+      const legacyZero = el.id === 'galaxy-total-stars' && v === '0' && !(state.customGalaxy && state.scaling === 'simple');
+      check(typeof v === 'string' && v.length <= 64 && /^-?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(v) &&
+        (numberAllowed(el, Number(v)) || legacyZero || (independentDraft && Number.isFinite(Number(v)))), el.id);
+    }
+  }
+  check(Number.isInteger(Number(state.controls['monte-carlo-seed'])), 'seed');
+  for (const id of ['sobol-designs', 'sobol-bootstraps']) {
+    if (byId(id)) check(Number.isInteger(Number(state.controls[id])), id);
+  }
+  if (state.overlay) {
+    for (const id of ASTRONOMY_PRIOR_FIELD_IDS) {
+      const b = state.overlayBaseline?.[id];
+      check(b && [[id, b.value], [id + '_min', b.min], [id + '_max', b.max]]
+        .every(([key, n]) => n === null || numberAllowed(byId(key), n)), 'overlay baseline');
+    }
+  }
+  const choices = state.version === 2 ? state.calibrationChoices : null;
+  if (choices != null) {
+    for (const id of filters) {
+      const entry = choices[id];
+      const options = getCardCalibrationOptions(id, state.preset);
+      const option = options.find(o => o.id === entry?.selection);
+      check(!!option && (entry.origin === null || (entry.selection === 'custom' &&
+        options.some(o => o.id === entry.origin && o.id !== 'custom'))), 'calibration: ' + id);
+      if (option.source) {
+        check(['', '_min', '_max'].every(suffix => state.controls[id + suffix] !== '' && Number(state.controls[id + suffix]) === option.value),
+          'source calibration changed: ' + id);
+      }
+    }
+  }
+  return { state, fields, filters, modules, choices };
+}
+
+function restoreWorkspaceSettings(snapshot) {
+  if (fullCalculationInProgress) throw new Error('Wait for the current calculation to finish.');
+  const { state, fields, filters, modules, choices } = validateWorkspaceSettings(snapshot);
+  loadPreset(state.preset === 'custom' ? 'kepler' : state.preset);
+  if (state.preset === 'custom') setScenarioCustom();
+  if (state.overlay) {
+    setBayesian(state.overlay);
+    scenarioFactorizedBaseline = state.overlayBaseline;
+  }
+  if (state.customGalaxy) byId('enable-galaxy-settings').click();
+  for (const el of fields) el[el.type === 'checkbox' ? 'checked' : 'value'] = state.controls[el.id];
+  filters.forEach(id => setResearchFilterEnabled(id, state.filters[id]));
+  modules.forEach(id => { ADV.modules[id].enabled = state.modules[id]; syncAdvancedModuleCardUi(id); });
+  ADV.enabled = modules.some(id => state.modules[id]);
+  selectedGalacticDataSource = state.source;
+  appliedGalacticDensitySource = state.profile;
+  applyGalaxyScalingModeUI(state.scaling);
+  // Legacy files did not record provenance. Preserve their explicit
+  // fraction on the next radial → simple transition rather than replacing it.
+  galaxyGhzFractionTouched = state.galaxyGhzFractionTouched ?? state.customGalaxy;
+  setMoonTiltDependencePercent(state.dependence);
+  if (choices) filters.forEach(id => {
+    const { selection, origin } = choices[id];
+    cardCalibrationState.set(id, { selection, origin });
+  });
+  if (state.scenario !== 'preset' || state.overlay || ADV.enabled ||
+      BASE_SAMPLE_IDS.some(id => isParameterEditedFromPreset(id, state.preset))) {
+    markScenarioModified();
+    reconcileScenarioStateWithVisiblePreset();
+  }
+  syncPresetUi();
+  syncResearchFilterUi();
+  syncDetectionPresetUi();
+  updateMonteCarloSeedControlState();
+  invalidateResultsOnly();
+  refreshAdvancedInlineNotes();
+  refreshRadialDistanceGeometryUi();
+  renderResearchEquation();
+  if (ADV.modules.ard.enabled) computeARD();
+  if (ADV.modules.temporal.enabled) computeTemporal();
+}
+
+function buildSamplingDiagnosticsForExport(run) {
+  return {
+    monte_carlo_sampling_methodology: run?.mcConfig ? {
+      complex_life_adaptive: run.mcConfig.complexLifeSampling,
+      radial: run.mcConfig.radialSampling,
+      uncertainty_percent: run.mcConfig.uncertaintyPercent,
+      input_stage: 'Valid draws after dependence adjustments and before advanced model transformations',
+      marginal_existence_probability: 'Mean of 1 − exp(−N) over draws where count semantics apply'
+    } : null,
+    monte_carlo_input_diagnostics: run?.inputDiagnostics || [],
+    convergence_diagnostics: run?.convergence || null,
+    marginal_existence_probability: run?.marginalExistenceProbability ?? null,
+    sobol_analysis: run?.sobol || null
+  };
+}
+
 function buildJSONExportSnapshot() {
   const params = buildParameterExportSnapshot();
 
   const detectionBasis = getJSONDetectionBasis();
   const detectionSnapshot = simulationCompleted ? computeDetectionFilter(detectionBasis.count) : null;
+  const detectionMixtureSnapshot = simulationCompleted && typeof computeDetectionMixtureForCurrentRun === 'function'
+    ? computeDetectionMixtureForCurrentRun()
+    : null;
+  const detectionApplicability = typeof getDetectionApplicability === 'function'
+    ? getDetectionApplicability()
+    : { applicable: true, reason: '' };
+  const distanceApplicability = typeof getDistanceApplicability === 'function'
+    ? getDistanceApplicability() : { applicable: true, reason: '' };
   const fermiContextSnapshot = buildJSONFermiContextSnapshot(detectionBasis);
   const distanceSnapshot =
     typeof getActiveDistanceSnapshot === 'function'
@@ -240,7 +446,15 @@ function buildJSONExportSnapshot() {
 
   const snap = {
     calculator: 'Are We Alone in the Universe? Earth-like Planet Calculator',
-    version: '2.18',
+    version: '2.22',
+    export_schema_version: 3,
+    population_input_error: getPopulationInputError()?.text || getGalacticDensityConfigurationError() || null,
+    workspace: typeof globalThis.document?.querySelectorAll === 'function' && typeof scenarioFactorizedBaseline !== 'undefined' && byId('workspace-import')?.type === 'file' ? captureWorkspaceSettings() : null,
+    result_semantics: getShareOutputSemantics(),
+    population_scope: typeof getPopulationScope === 'function' ? getPopulationScope() : null,
+    parameter_provenance: Object.fromEntries(Object.entries(globalThis.SCIENTIFIC_PARAMETERS || {}).map(([id, p]) => [id, p.provenance])),
+    parameter_calibrations: typeof serializeParameterCalibrations === 'function' ? serializeParameterCalibrations() : {},
+    conditional_physics: getConditionalPhysicsSnapshot(),
     timestamp: new Date().toISOString(),
     preset: activePreset || 'custom',
     scenario_label: typeof getScenarioExportLabel === 'function' ? getScenarioExportLabel() : (activePreset || 'custom'),
@@ -250,19 +464,19 @@ function buildJSONExportSnapshot() {
     astronomy_override_mode: astronomyOverrideMode,
     astronomy_prior_model: getAstronomyPriorExportSnapshot(),
     resolved_model_state: resolvedModelState,
+    galactic_density_source: typeof getGalacticDensitySourceSnapshot === 'function' ? getGalacticDensitySourceSnapshot() : null,
+    galactic_model_diagnostics: resolvedModelState.modelDiagnostics || null,
+    universe_scaling: typeof getUniverseScaleBasis === 'function' && simulationCompleted && distanceCalculated
+      ? getUniverseScaleBasis(fermiMode) : null,
     raw_input_values: resolvedModelState.rawInputValues,
     visible_input_values: resolvedModelState.visibleInputValues,
     pre_advanced_calculation_input_values: resolvedModelState.preAdvancedCalculationInputValues || resolvedModelState.calculationInputValues,
     final_effective_calculation_input_values: resolvedModelState.finalEffectiveCalculationInputValues || resolvedModelState.calculationInputValues,
     calculation_input_values: resolvedModelState.calculationInputValues,
-    occurrence_model: {
-      mode: resolvedModelState.occurrenceMode,
-      overlay_mode: resolvedModelState.occurrenceOverlayMode,
-      occurrence_term_used: resolvedModelState.occurrenceTerm_used,
-      occurrence_term_pre_advanced: resolvedModelState.occurrenceTerm_preAdvanced,
-      occurrence_term_final_used: resolvedModelState.occurrenceTerm_finalUsed,
-      eta_earth_used: resolvedModelState.etaEarth_used,
-      replaced_terms: resolvedModelState.replacedTerms
+    occurrence_model: buildOccurrenceExportSnapshot(resolvedModelState),
+    ...buildSamplingDiagnosticsForExport(mcState === 'current' ? _mcMeta : null),
+    overlap_scenarios: {
+      moon_tilt: resolvedModelState.moonTiltDependence || null
     },
     ui_state: {
       current_scale: currentScale,
@@ -271,6 +485,14 @@ function buildJSONExportSnapshot() {
       visible_intervals: visibleIntervals
     },
     enabled_factors: { H2O: isH2OEnabled, CHNOPS: isCHNOPSEnabled, complex_life: isComplexLifeEnabled, f_x: isXEnabled },
+    enabled_research_filters: typeof getResearchFilterState === 'function'
+      ? getResearchFilterState()
+      : {
+          f_H2O: isH2OEnabled,
+          f_CHNOPS: isCHNOPSEnabled,
+          f_complex_life: isComplexLifeEnabled,
+          f_x: isXEnabled
+        },
     advanced: {
       enabled: ADV.enabled,
       modules: Object.fromEntries(
@@ -278,23 +500,47 @@ function buildJSONExportSnapshot() {
           return [entry[0], !!entry[1].enabled];
         })
       ),
-      controls: serializeControlTree('adv-options')
+      // Keep the four adv_* keys at their schema-3 locations after moving their visible inputs
+      // beside R0. The new shared_radial_geometry block also groups these controls by purpose.
+      controls: {
+        ...serializeControlTree('adv-options'),
+        ...Object.fromEntries(
+          ['adv_ghz_inner', 'adv_ghz_outer', 'adv_scale_length', 'adv_met_thresh']
+            .filter(id => byId(id))
+            .map(id => [id, byId(id).value])
+        )
+      }
     },
     galaxy_settings: (function() {
       const _eff = getEffectiveNGHZ();
       return {
         enabled: isGalaxySettingsEnabled,
-        galaxy_model_type: 'custom_galaxy_x',
-        galaxy_preset_evidence_level: 'user_defined_scaling_proxy',
+        galaxy_model_type: isGalaxySettingsEnabled ? 'custom_galaxy_x' : 'milky_way',
+        galaxy_preset_evidence_level: isGalaxySettingsEnabled ? 'user_defined_scaling_proxy' : 'milky_way_model_prior',
         galaxy_scaling_mode: galaxyScalingMode,
         N_GHZ_source: getNGHZSource(),
         raw_N_GHZ: sanitizePositiveInput('N_GHZ'),
         effective_N_GHZ: _eff.value,
         galaxy_total_stars: isGalaxySettingsEnabled ? pf('galaxy-total-stars', MW_TOTAL_STARS) : null,
         galaxy_GHZ_fraction: isGalaxySettingsEnabled ? pf('galaxy-ghz-fraction', MW_DEFAULT_GHZ_FRACTION) : null,
-        controls: serializeControlTree('galaxy-options')
+        earth_distance_role: galaxyName === 'Custom Galaxy X' ? 'metadata_only_internal_observer' : galaxyName === 'Milky Way (MW)' ? 'not_used' : 'external_reference',
+        controls: { ...serializeControlTree('galaxy-options'), ...serializeControlTree('distance-model-options') }
       };
     })(),
+    // R0, the GHZ boundaries, disk scale length and metallicity threshold: always visible and
+    // used by the distance geometry (and Milky Way detection). Either the advanced radial module
+    // or Galaxy X radial scaling can make the radial integrator the source of the available
+    // N_GHZ value. The research filter independently decides whether that value enters the
+    // equation; distinguish those two states even when the filter is switched off.
+    shared_radial_geometry: {
+      controls: serializeControlTree('distance-geometry-controls'),
+      radial_module_enabled: !!(ADV.enabled && ADV.modules.radialGHZ.enabled),
+      count_source: getNGHZSource(),
+      affects_N_GHZ: getNGHZSource() === 'radial_ghz_integrator',
+      research_filter_enabled: resolvedModelState.N_GHZ_source !== 'excluded_research_filter',
+      equation_count_source: resolvedModelState.N_GHZ_source,
+      affects_result_count: resolvedModelState.N_GHZ_source === 'radial_ghz_integrator'
+    },
     detection_settings: {
       controls: serializeControlTree('detection-panel')
     },
@@ -323,6 +569,7 @@ function buildJSONExportSnapshot() {
       prng: lastMonteCarloRunMetadata?.prng || MONTE_CARLO_PRNG,
       prngDescription: lastMonteCarloRunMetadata?.prngDescription || MONTE_CARLO_PRNG_DESCRIPTION,
       robustEnvelopeCoverage,
+      endpointScenarios: currentSimulationEnvelope || null,
       sampling_uncertainty_pct: rawNumber('sampling_uncertainty', 50),
       simulationCompleted,
       mcState,
@@ -355,15 +602,17 @@ function buildJSONExportSnapshot() {
       primary_distribution: {
         chart_type: 'monte_carlo_histogram',
         y_quantity: 'frequency_percent',
-        x_quantity: 'candidate_count_bin',
-        source: 'latest finite Monte Carlo candidate-count samples'
+        x_quantity: 'model_output_bin',
+        output_unit: getShareOutputPlural(),
+        source: 'latest finite Monte Carlo model outputs'
       },
       secondary: {
         chart_type: 'exceedance_probability',
         y_quantity: 'P(N >= threshold)',
-        x_quantity: 'log10_candidate_count_threshold',
-        x_display_quantity: 'candidate_count_threshold',
-        source: 'latest finite Monte Carlo candidate-count samples',
+        x_quantity: 'log10_model_output_threshold',
+        x_display_quantity: 'model_output_threshold',
+        output_unit: getShareOutputPlural(),
+        source: 'latest finite Monte Carlo model outputs',
         sampling_engine_label: mcDisplayCfg.samplingEngineLabel
       }
     },
@@ -390,42 +639,94 @@ function buildJSONExportSnapshot() {
       mc_q975: simulationCompleted ? mcQ975 : null,
       mc_stddev: simulationCompleted ? stdDev : null,
       active_distance_model: activeDistanceModelLabel,
+      distance_applicable: distanceApplicability.applicable,
+      distance_not_applicable_reason: distanceApplicability.applicable ? null : distanceApplicability.reason,
       active_distance_basis: distanceSnapshot.activeDistanceBasis || null,
       active_distance_count_basis: distanceSnapshot.activeDistanceCountBasis || null,
       detection_count_basis: detectionBasis.label,
       detection_count: detectionBasis.count,
       fermi_mode: detectionBasis.mode || fermiMode,
-      displayed_distance_value_ly: Number.isFinite(distanceSnapshot.displayedDistanceValue) ? Math.round(distanceSnapshot.displayedDistanceValue) : null,
+      displayed_distance_value_ly: Number.isFinite(distanceSnapshot.displayedDistanceValue) ? distanceSnapshot.displayedDistanceValue : null,
       displayed_distance_label: distanceSnapshot.displayedDistanceLabel || null,
       simulationCompleted,
       mcState,
       staleState,
-      distance_radial_ly: Number.isFinite(distanceSnapshot.distanceRadial) ? Math.round(distanceSnapshot.distanceRadial) : null,
-      distance_2d_ly: Number.isFinite(distanceSnapshot.distance2D) ? Math.round(distanceSnapshot.distance2D) : null,
-      distance_3d_disk_ly: Number.isFinite(distanceSnapshot.distance3DDisk) ? Math.round(distanceSnapshot.distance3DDisk) : null,
-      distance_3d_sphere_ly: Number.isFinite(distanceSnapshot.distance3DSphere) ? Math.round(distanceSnapshot.distance3DSphere) : null,
+      distance_radial_ly: Number.isFinite(distanceSnapshot.distanceRadial) ? distanceSnapshot.distanceRadial : null,
+      radial_3d_comparison: distanceSnapshot.radialSlabComparison || null,
+      distance_2d_ly: Number.isFinite(distanceSnapshot.distance2D) ? distanceSnapshot.distance2D : null,
+      distance_3d_disk_ly: Number.isFinite(distanceSnapshot.distance3DDisk) ? distanceSnapshot.distance3DDisk : null,
+      distance_3d_sphere_ly: Number.isFinite(distanceSnapshot.distance3DSphere) ? distanceSnapshot.distance3DSphere : null,
+      detection_applicable: detectionApplicability.applicable,
+      detection_not_applicable_reason: detectionApplicability.applicable ? null : detectionApplicability.reason,
       detection: detectionSnapshot
         ? {
+            schema_version: 3,
+            estimand: detectionSnapshot.estimand,
             detection_count_basis: detectionBasis.label,
             detection_count: detectionBasis.count,
             fermi_mode: detectionBasis.mode || fermiMode,
             transmitter_fraction: detectionSnapshot.f_tx,
-            transmitter_hosts_total: detectionSnapshot.N_tx_total,
-            within_horizon: detectionSnapshot.N_within,
-            temporal_overlap_pct: detectionSnapshot.p_temporal_pct,
-            expected_detectable: detectionSnapshot.N_det,
-            expected_detectable_now: detectionSnapshot.N_det,
-            probability_at_least_one_pct: detectionSnapshot.p_detect_pct,
+            assumed_emission_duration_L_years: detectionSnapshot.L,
+            assumed_search_reach_H_ly: detectionSnapshot.H,
+            expected_transmitter_hosts_total: detectionSnapshot.N_tx_total,
+            expected_transmitter_hosts_within_H: detectionSnapshot.N_within,
+            horizon_fraction: detectionSnapshot.horizon_fraction ?? null,
+            timing_factor_constant_across_full_annulus: detectionSnapshot.timing_factor_constant,
+            timing_factor_constant_within_H: detectionSnapshot.timing_constant_within_reach,
+            baseline_L_over_Tgal_pct: detectionSnapshot.is_external_reference ? null : detectionSnapshot.p_temporal_pct,
+            arrival_probability_at_earth_distance_pct: detectionSnapshot.is_external_reference ? detectionSnapshot.p_temporal_pct : null,
+            mean_arrival_probability_within_H_pct: detectionSnapshot.mean_arrival_probability_within_H === null
+              ? null
+              : 100 * detectionSnapshot.mean_arrival_probability_within_H,
+            expected_arriving_signal_sources_within_H: detectionSnapshot.N_det,
+            probability_at_least_one_signal_arriving_pct: detectionSnapshot.p_detect_pct,
+            mc_mixture: detectionMixtureSnapshot && Number.isFinite(detectionMixtureSnapshot.p_at_least_one_mc_mixture)
+              ? {
+                  estimand: detectionMixtureSnapshot.estimand,
+                  input_count: detectionMixtureSnapshot.input_count,
+                  sample_count: detectionMixtureSnapshot.sample_count,
+                  skipped_count: detectionMixtureSnapshot.skipped_count,
+                  coefficient_per_candidate: detectionMixtureSnapshot.coefficient,
+                  mean_candidate_count: detectionMixtureSnapshot.mean_count,
+                  expected_signals_at_mc_mean: detectionMixtureSnapshot.expected_signals_mc_mean,
+                  probability_at_least_one_signal_arriving_pct: 100 * detectionMixtureSnapshot.p_at_least_one_mc_mixture,
+                  jensen_upper_bound_pct: 100 * detectionMixtureSnapshot.jensen_upper_bound,
+                  probability_quantile_convention: detectionMixtureSnapshot.probability_quantile_convention,
+                  sampled_model_probability_quantiles: Array.isArray(detectionMixtureSnapshot.probability_quantiles)
+                    ? detectionMixtureSnapshot.probability_quantiles.map(q => ({
+                        level: q.level,
+                        candidate_count: Number.isFinite(q.count) ? q.count : null,
+                        probability_at_least_one_signal_arriving_pct: Number.isFinite(q.probability) ? 100 * q.probability : null
+                      }))
+                    : null,
+                  fixed_transmitter_fraction: detectionMixtureSnapshot.f_tx,
+                  fixed_arriving_share_within_reach: detectionMixtureSnapshot.arriving_share_within_reach
+                }
+              : null,
+            expected_arriving_signal_sources_on_full_annulus: detectionSnapshot.mu_arriving ?? detectionSnapshot.mu_active ?? null,
+            probability_arriving_source_on_full_annulus: detectionSnapshot.p_arriving_exists ?? detectionSnapshot.p_active_exists ?? null,
+            detection_geometry: detectionSnapshot.detection_geometry ?? null,
+            spatial_profile_sampled_for_signals: false,
             detection_horizon_ly: Number.isFinite(detectionSnapshot.d_horizon)
               ? Math.round(detectionSnapshot.d_horizon)
               : null,
-            nearest_detectable_ly: Number.isFinite(detectionSnapshot.d_nearest_det)
-              ? Math.round(detectionSnapshot.d_nearest_det)
+            nearest_distance_semantics: detectionSnapshot.is_external_reference
+              ? 'Earth-reference distance gate'
+              : detectionSnapshot.detection_geometry?.source === 'detection_radial_3d'
+              ? 'E[D | at least one source whose signal arrives now] on the full finite weighted 3D disk'
+              : 'E[D | at least one source whose signal arrives now] on the full finite uniform 2D detection annulus',
+            nearest_arrival_source_conditional_ly: !detectionSnapshot.is_external_reference && Number.isFinite(detectionSnapshot.d_nearest_arriving ?? detectionSnapshot.d_nearest_det)
+              ? (detectionSnapshot.d_nearest_arriving ?? detectionSnapshot.d_nearest_det)
               : null,
-            nearest_detectable_distance_scale_ly: Number.isFinite(detectionSnapshot.d_nearest_det)
-              ? Math.round(detectionSnapshot.d_nearest_det)
+            conditional_mean_beyond_assumed_reach: !detectionSnapshot.is_external_reference
+              ? !!detectionSnapshot.nearest_beyond_horizon
               : null,
-            nearest_detectable_beyond_horizon: !!detectionSnapshot.nearest_beyond_horizon
+            earth_reference_distance_ly: detectionSnapshot.is_external_reference && Number.isFinite(detectionSnapshot.earth_distance)
+              ? detectionSnapshot.earth_distance
+              : null,
+            earth_reference_beyond_assumed_reach: detectionSnapshot.is_external_reference
+              ? !!detectionSnapshot.nearest_beyond_horizon
+              : null
           }
         : null,
       fermi_context: fermiContextSnapshot
@@ -436,8 +737,41 @@ function buildJSONExportSnapshot() {
 }
 window.buildJSONExportSnapshot = buildJSONExportSnapshot;
 
+// A rectangular UTF-8 snapshot of the calibration actually selected for each
+// base card. No user-provided strings may become spreadsheet formulas.
+function exportCalibrationCsv() {
+  const { parameter_calibrations: entries, version } = buildJSONExportSnapshot();
+  const header = ['version', 'parameter', 'selected', 'role', 'value', 'minimum', 'maximum',
+    'calibration', 'origin', 'value_source', 'sources', 'origin_sources'];
+  const rows = BASE_SAMPLE_IDS.map(id => {
+    const row = entries[id];
+    return [version, id, isResearchFilterEnabled(id), row.effective_role, row.value, row.min, row.max,
+      row.selection_id, row.origin_selection_id, row.current_value_source, row.source_keys, row.origin_source_keys];
+  });
+  const quote = value => {
+    let text = Array.isArray(value) ? value.join('; ') : String(value ?? '');
+    if (typeof value !== 'number' && /^\s*[=+@-]/.test(text)) text = "'" + text;
+    return '"' + text.replaceAll('"', '""') + '"';
+  };
+  const csv = [header, ...rows].map(row => row.map(quote).join(',')).join('\r\n') + '\r\n';
+  return downloadBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), 'exoearth-calibrations-v' + version + '.csv');
+}
+
 function exportJSON() {
   const snap = buildJSONExportSnapshot();
+  if (snap.workspace) {
+    const status = byId('workspace-import-status');
+    try {
+      if (snap.population_input_error) throw new Error(snap.population_input_error);
+      validateWorkspaceSettings(snap.workspace);
+      if (status) status.textContent = snap.workspace.draftFields.length
+        ? 'Snapshot includes unfinished inputs: ' + snap.workspace.draftFields.join(', ') + '.'
+        : 'Settings saved in the JSON snapshot.';
+    } catch (error) {
+      if (status) status.textContent = 'Cannot export settings. ' + error.message;
+      return;
+    }
+  }
   const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -642,15 +976,19 @@ function runHistoricalContextTests() {
       `count=${countOccurrences(t65.text, 'roughly 65 million years ago')} | ${t65.text}`);
   }
 
-  // SETI signal sentence in buildFermiContext() / count>=1 reaches the main path.
-  const fermi = buildFermiContext(900, null, { count: 10 });
-  const fermiHtml = fermi && fermi.html ? fermi.html : '';
+  // A projected separation must not become a time, even at the Exo-Earth stage.
+  const projected = buildFermiContext(900, { isRadial: true, modelLabel: 'Projected annulus' }, { count: 10 });
+  assert('buildFermiContext: no projected light-travel or historical claim',
+    projected?.signalTravelYears == null && !/light-speed signal|round trip|years ago/i.test(projected.html),
+    'projected separation treated as travel time');
+  const fermiHtml = buildHypotheticalTravelHtml(900);
   assert('buildFermiContext: no "would need to have been transmitting for at least"',
     !fermiHtml.includes('would need to have been transmitting for at least'),
     'old wording still present');
-  assert('buildFermiContext: contains "signal would have had to leave its source"',
-    fermiHtml.includes('signal would have had to leave its source'),
-    'new wording missing');
+  assert('3D travel illustration is conditional and distinguishes one-way from round trip',
+    fermiHtml.includes('If a transmitter were') && fermiHtml.includes(`<strong>${fmtN(900)}</strong> years`) &&
+      fermiHtml.includes(`round trip of <strong>${fmtN(1800)}</strong> years`),
+    'conditional wording or travel time missing');
 
   // No unclosed star-reference parentheses: every "(" must have a matching ")".
   const openParens = countOccurrences(fermiHtml, '(');
@@ -706,7 +1044,7 @@ function runAstronomySourceTests() {
       loadPreset(key);
       assert(`T1 loadPreset('${key}') sets astronomyOverrideMode = null`, astronomyOverrideMode === null, `got ${astronomyOverrideMode}`);
       assert(`T1 loadPreset('${key}') leaves all astronomy buttons inactive`,
-        ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && ariaPressed('bayes-eta') === 'false',
+        ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && !byId('bayes-eta'),
         `pre=${ariaPressed('bayes-pre')} post=${ariaPressed('bayes-post')} eta=${ariaPressed('bayes-eta')}`);
     });
 
@@ -743,7 +1081,7 @@ function runAstronomySourceTests() {
     // T3b Updated Kepler/Gaia overlay applied after Conservative (host fields still preserved).
     setBayesian('post');
     assert('T8 post aria-pressed true; others false',
-      ariaPressed('bayes-post') === 'true' && ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-eta') === 'false',
+      ariaPressed('bayes-post') === 'true' && ariaPressed('bayes-pre') === 'false' && !byId('bayes-eta'),
       `pre=${ariaPressed('bayes-pre')} post=${ariaPressed('bayes-post')} eta=${ariaPressed('bayes-eta')}`);
     assert('T3b post preserves High-End host fields',
       Math.abs(rawNumber('N_GHZ') - 40000000000) < 1 && Math.abs(rawNumber('f_sun_type') - 0.20) < 1e-9 &&
@@ -765,106 +1103,56 @@ function runAstronomySourceTests() {
       arraysEqual(postSnap.scenario_fields_preserved, ['N_GHZ', 'f_sun_type', 'f_sun_age', 'N_p_star']), `got ${JSON.stringify(postSnap.scenario_fields_preserved)}`);
     assert('T3c post export is not Bryson direct', postSnap.occurrence_mode === 'factorized' && postSnap.eta_earth_bryson === undefined, `mode=${postSnap.occurrence_mode}`);
 
-    // T4: clicking Bryson sets eta_earth_direct occurrence mode + eta = 0.60.
+    // T4-T10: the retired direct mode cannot be activated from the application.
     loadPreset('optimist');
-    setBayesian('bryson_eta_direct');
-    assert('T4 bryson override active', astronomyOverrideMode === 'bryson_eta_direct', `got ${astronomyOverrideMode}`);
-    assert('T4 occurrence mode is eta_earth_direct', getActiveOccurrenceMode() === 'eta_earth_direct', `got ${getActiveOccurrenceMode()}`);
-    assert('T4/T12 eta_earth_bryson == 0.60', getActiveEtaEarthBryson() === 0.60, `got ${getActiveEtaEarthBryson()}`);
-    assert('T8 bryson aria-pressed true; others false',
-      ariaPressed('bayes-eta') === 'true' && ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false',
-      `pre=${ariaPressed('bayes-pre')} post=${ariaPressed('bayes-post')} eta=${ariaPressed('bayes-eta')}`);
-
-    // T13: occurrence controls carry the strong "bypassed-by-eta" treatment in Bryson direct mode.
-    if (byId('eta-replaced-N_p_star')) {
-      const visibleAndLabeled = ['N_p_star', 'f_composition', 'f_orbit'].every(id => {
-        const card = byId('card-' + id);
-        const el = byId('eta-replaced-' + id);
-        return card && card.classList.contains('bypassed-by-eta') &&
-          el && /BYPASSED BY η⊕ NOT USED/.test(el.textContent || el.innerHTML || '');
-      });
-      assert('T13 occurrence controls marked "BYPASSED BY η⊕ NOT USED" in Bryson direct mode', visibleAndLabeled, 'card not bypassed or label missing');
-      clearAstronomyOverride();
-      const clearedAfterClear = !byId('card-N_p_star').classList.contains('bypassed-by-eta');
-      assert('T13 bypass treatment removed once override cleared', clearedAfterClear, `class still present`);
-      setBayesian('bryson_eta_direct');
-    }
-
-    // T5/T12: in Bryson direct mode the factorized occurrence trio is not used.
-    assert('T12 resolveOccurrenceTerm == 0.60 in direct mode',
-      resolveOccurrenceTerm({ N_p_star: 2, f_composition: 0.35, f_orbit: 0.21 }) === 0.60,
-      `got ${resolveOccurrenceTerm({ N_p_star: 2, f_composition: 0.35, f_orbit: 0.21 })}`);
-    const brysonInp = getInputs();
-    const base1 = computePlanetsBase(brysonInp);
-    const mutated = { ...brysonInp, N_p_star: brysonInp.N_p_star * 1000, f_composition: brysonInp.f_composition * 1000, f_orbit: brysonInp.f_orbit * 1000 };
-    const base2 = computePlanetsBase(mutated);
-    assert('T5 N_p_star × f_composition × f_orbit do not affect the Bryson direct result', base1 === base2, `base1=${base1} base2=${base2}`);
-
-    // T12: direct mode is higher than the old factorized 0.147 product by 0.60/0.147 with identical host fields.
-    const factorizedTrio = brysonInp.N_p_star * brysonInp.f_composition * brysonInp.f_orbit;
-    const impliedFactorized = base1 / 0.60 * factorizedTrio;
-    const ratio = base1 / impliedFactorized;
-    assert('T12 direct/factorized occurrence ratio ~= 0.60/0.147 (4.08)', Math.abs(ratio - (0.60 / 0.147)) < 0.01, `ratio=${ratio}`);
-
-    // T6: export metadata in Bryson direct mode.
-    const brysonSnap = getAstronomyPriorExportSnapshot();
-    assert('T6 astronomy_model_type = bryson_eta_earth_direct', brysonSnap.astronomy_model_type === 'bryson_eta_earth_direct', `got ${brysonSnap.astronomy_model_type}`);
-    assert('T6 occurrence_term_used = eta_earth_bryson_direct', brysonSnap.occurrence_term_used === 'eta_earth_bryson_direct', `got ${brysonSnap.occurrence_term_used}`);
-    assert('T6 occurrence_mode = eta_earth_direct', brysonSnap.occurrence_mode === 'eta_earth_direct', `got ${brysonSnap.occurrence_mode}`);
-    assert('T6 eta_earth_bryson = 0.60', brysonSnap.eta_earth_bryson === 0.60, `got ${brysonSnap.eta_earth_bryson}`);
-    assert('T6 replaced_factorized_terms = [N_p_star, f_composition, f_orbit]',
-      arraysEqual(brysonSnap.replaced_factorized_terms, ['N_p_star', 'f_composition', 'f_orbit']),
-      `got ${JSON.stringify(brysonSnap.replaced_factorized_terms)}`);
-
-    // T6b: export must not imply the factorized occurrence proxy is the active term in direct mode.
-    assert('T6b no active "eta_earth_factorized_proxy" field in Bryson direct export',
-      !('eta_earth_factorized_proxy' in brysonSnap), `got ${brysonSnap.eta_earth_factorized_proxy}`);
-    assert('T6b factorized proxy retained only as bypassed diagnostic',
-      typeof brysonSnap.bypassed_factorized_occurrence_proxy === 'number', `got ${brysonSnap.bypassed_factorized_occurrence_proxy}`);
-    assert('T6b diagnostic_only = true', brysonSnap.diagnostic_only === true, `got ${brysonSnap.diagnostic_only}`);
-    assert('T6b not_used_in_direct_eta_mode = true', brysonSnap.not_used_in_direct_eta_mode === true, `got ${brysonSnap.not_used_in_direct_eta_mode}`);
-
-    // T9: calculation console explicitly states the occurrence mode.
+    const beforeRetiredMode = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
+    const priorBeforeRetiredMode = JSON.stringify(getAstronomyPriorExportSnapshot());
+    const fieldsBeforeRetiredMode = JSON.stringify(getInputs());
+    assert('Retired Bryson request explicitly rejected', setBayesian('bryson_eta_direct') === false,
+      'Retired request was not rejected');
+    assert('Retired Bryson activation leaves the scenario factorized',
+      astronomyOverrideMode === null && getActiveOccurrenceMode() === 'factorized',
+      'Retired mode changed the active occurrence mode');
+    assert('Retired Bryson mode has no selectable button', !byId('bayes-eta'), 'retired button remains');
+    assert('Retired Bryson activation preserves visible inputs',
+      JSON.stringify(getInputs()) === fieldsBeforeRetiredMode, 'Visible inputs changed');
+    assert('Retired Bryson activation preserves exported astronomy state',
+      JSON.stringify(getAstronomyPriorExportSnapshot()) === priorBeforeRetiredMode, 'Export metadata changed');
+    assert('Retired Bryson activation preserves the deterministic result',
+      computePlanetsAdvanced(applyAdvancedModules(getInputs())) === beforeRetiredMode, 'Result changed');
+    ['N_p_star', 'f_composition', 'f_orbit', 'f_size'].forEach(id => {
+      const card = byId('card-' + id);
+      const input = byId(id);
+      assert('Factorized occurrence card remains editable: ' + id,
+        !!card && !card.classList.contains('bypassed-by-eta') && !!input && !input.disabled && !input.readOnly,
+        'Occurrence card bypassed or disabled');
+    });
     if (byId('calc-console')) {
-      loadPreset('optimist');
-      setBayesian('bryson_eta_direct');
       calculateDeterministic();
-      const directHtml = byId('calc-console').innerHTML;
-      assert('T9 console states "direct η⊕ occurrence" in Bryson mode', directHtml.indexOf('direct η⊕ occurrence') !== -1, 'phrase missing');
-
-      loadPreset('optimist');
-      calculateDeterministic();
-      const factHtml = byId('calc-console').innerHTML;
-      assert('T9 console states "factorized occurrence" in scenario mode', factHtml.indexOf('factorized occurrence') !== -1, 'phrase missing');
+      assert('Calculation console reports factorized occurrence',
+        byId('calc-console').innerHTML.includes('factorized occurrence'), 'Factorized occurrence phrase missing');
     }
+    const mcFactorized = runMonteCarloSimulation({ samples: 200, updateUi: false, seedMode: 'fixed', seed: 7 });
+    assert('Monte Carlo and deterministic use the same factorized occurrence',
+      mcFactorized && Number.isFinite(mcFactorized.deterministic) &&
+        Math.abs(mcFactorized.deterministic - beforeRetiredMode) < 1e-6,
+      'Monte Carlo deterministic-at-run disagrees');
 
-    // T10: Monte Carlo uses the same occurrence mode as the deterministic calculation.
-    loadPreset('optimist');
-    setBayesian('bryson_eta_direct');
-    const detEta = computePlanetsAdvanced(applyAdvancedModules(resolveInputsForCalculation()));
-    const mcEta = runMonteCarloSimulation({ samples: 200, updateUi: false, seedMode: 'fixed', seed: 7 });
-    assert('T10 MC deterministic-at-run uses the eta_earth_direct occurrence mode',
-      mcEta && Number.isFinite(mcEta.deterministic) && Math.abs(mcEta.deterministic - detEta) < 1e-6,
-      `mc=${mcEta && mcEta.deterministic} det=${detEta}`);
-
-    // T11: registries contain pre, post, bryson_eta_direct consistently.
-    assert('T11 BAYES has pre, post, bryson_eta_direct', !!(BAYES.pre && BAYES.post && BAYES.bryson_eta_direct),
+    // T11: the runtime and registry expose only the two factorized overlays.
+    const overlayKeys = ['post', 'pre'];
+    assert('T11 BAYES exposes only pre and post', arraysEqual(Object.keys(BAYES).sort(), overlayKeys),
       `keys=${Object.keys(BAYES).join(',')}`);
     const priors = (typeof SCIENTIFIC_PARAMETER_REGISTRY !== 'undefined' && SCIENTIFIC_PARAMETER_REGISTRY.observationalPriors) || null;
-    assert('T11 SCIENTIFIC_OBSERVATIONAL_PRIORS has pre, post, bryson_eta_direct',
-      !!(priors && priors.pre && priors.post && priors.bryson_eta_direct),
+    assert('T11 SCIENTIFIC_OBSERVATIONAL_PRIORS exposes only pre and post',
+      !!priors && arraysEqual(Object.keys(priors).sort(), overlayKeys),
       `keys=${priors ? Object.keys(priors).join(',') : 'none'}`);
-    if (priors) {
+    if (priors && priors.pre && priors.post) {
       assert('T11 registry/runtime agree: pre f_orbit/f_composition',
         priors.pre.values.f_orbit === BAYES.pre.fields.f_orbit && priors.pre.values.f_composition === BAYES.pre.fields.f_composition,
         `priors=${JSON.stringify(priors.pre.values)} bayes={f_orbit:${BAYES.pre.fields.f_orbit},f_composition:${BAYES.pre.fields.f_composition}}`);
       assert('T11 registry/runtime agree: post f_orbit/f_composition',
         priors.post.values.f_orbit === BAYES.post.fields.f_orbit && priors.post.values.f_composition === BAYES.post.fields.f_composition,
         `priors=${JSON.stringify(priors.post.values)} bayes={f_orbit:${BAYES.post.fields.f_orbit},f_composition:${BAYES.post.fields.f_composition}}`);
-      assert('T11 registry/runtime agree: bryson eta_earth_bryson and model_type',
-        priors.bryson_eta_direct.values.eta_earth_bryson === BAYES.bryson_eta_direct.eta_earth_bryson &&
-        priors.bryson_eta_direct.model_type === BAYES.bryson_eta_direct.model_type,
-        `priors=${JSON.stringify(priors.bryson_eta_direct.values)} bayesEta=${BAYES.bryson_eta_direct.eta_earth_bryson}`);
     }
 
     // T14: Bryson η⊕ direct must not leak stale factorized values into pre/post overlays.
@@ -918,7 +1206,7 @@ function runAstronomySourceTests() {
     assert('T15 clear restores f_orbit=0.21', Math.abs(rawNumber('f_orbit') - 0.21) < 1e-9, `got ${rawNumber('f_orbit')}`);
     assert('T15 clear sets astronomyOverrideMode = null', astronomyOverrideMode === null, `got ${astronomyOverrideMode}`);
     assert('T15 clear leaves all overlay buttons inactive',
-      ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && ariaPressed('bayes-eta') === 'false',
+      ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && !byId('bayes-eta'),
       `pre=${ariaPressed('bayes-pre')} post=${ariaPressed('bayes-post')} eta=${ariaPressed('bayes-eta')}`);
   } finally {
     // Restore the live UI state.
@@ -936,10 +1224,6 @@ function runV217StateConsistencyTests() {
   function assert(name, cond, detail) {
     results.push({ name, passed: !!cond, detail: cond ? 'OK' : (detail || 'FAILED') });
   }
-  function arraysEqual(a, b) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
-  }
-
   const savedPreset = activePreset;
   const savedOverride = astronomyOverrideMode;
   const savedMcMode = (byId('mc-basis-mode') || {}).value;
@@ -978,35 +1262,44 @@ function runV217StateConsistencyTests() {
 
     loadPreset('optimist');
     setBayesian('bryson_eta_direct');
-    const directIds = getMonteCarloSampledParameterIds(getMonteCarloBoundsDescriptor());
-    assert('Bryson direct sampled ids exclude factorized occurrence controls',
-      !directIds.includes('N_p_star') && !directIds.includes('f_composition') && !directIds.includes('f_orbit'),
-      `ids=${directIds.join(',')}`);
-    assert('Bryson direct sampled ids treat eta_earth_bryson as fixed', !directIds.includes('eta_earth_bryson'), `ids=${directIds.join(',')}`);
-    const directState = buildResolvedModelState();
-    assert('Resolved state reports eta direct occurrence', directState.occurrenceMode === 'eta_earth_direct' && nearlyEqual(directState.occurrenceTerm_used, 0.60),
-      `mode=${directState.occurrenceMode} term=${directState.occurrenceTerm_used}`);
-    assert('Resolved state lists replaced occurrence terms',
-      arraysEqual(directState.replacedTerms, ['N_p_star', 'f_composition', 'f_orbit']),
-      `terms=${JSON.stringify(directState.replacedTerms)}`);
+    const factorizedIds = getMonteCarloSampledParameterIds(getMonteCarloBoundsDescriptor());
+    assert('Rejected Bryson request keeps factorized occurrence controls sampled',
+      ['N_p_star', 'f_composition', 'f_orbit', 'f_size'].every(id => factorizedIds.includes(id)),
+      'ids=' + factorizedIds.join(','));
+    assert('Rejected Bryson request never samples a direct eta term',
+      !factorizedIds.includes('eta_earth_bryson'), 'ids=' + factorizedIds.join(','));
+    const factorizedState = buildResolvedModelState();
+    assert('Resolved state remains factorized after rejected direct mode',
+      factorizedState.occurrenceMode === 'factorized' &&
+        nearlyEqual(factorizedState.occurrenceTerm_used, rawNumber('N_p_star') * rawNumber('f_composition') * rawNumber('f_orbit')),
+      'Unexpected resolved occurrence state');
+    const occurrenceExport = buildOccurrenceExportSnapshot(factorizedState);
+    assert('Rejected direct mode leaves compatibility fields neutral',
+      factorizedState.etaEarth_used === null && factorizedState.replacedTerms.length === 0 &&
+      factorizedState.absorbedTerms.length === 0 && occurrenceExport.eta_earth_used === null &&
+      occurrenceExport.replaced_terms.length === 0 && occurrenceExport.absorbed_terms.length === 0,
+      JSON.stringify(occurrenceExport));
+    assert('No retired parameter is exported', !Object.hasOwn(buildParameterExportSnapshot(), 'eta_earth_bryson'),
+      'Retired occurrence parameter found in export');
 
     ADV.enabled = true;
     ADV.modules.radiusValley.enabled = false;
-    const directWithoutRadiusValley = computePlanetsAdvanced(applyAdvancedModules(resolveInputsForCalculation()));
+    const withoutRadiusValley = computePlanetsAdvanced(applyAdvancedModules(resolveInputsForCalculation()));
     ADV.modules.radiusValley.enabled = true;
     if (byId('adv_P_rocky')) byId('adv_P_rocky').value = '0.01';
-    const directWithRadiusValley = computePlanetsAdvanced(applyAdvancedModules(resolveInputsForCalculation()));
-    assert('Radius-valley module is inert in Bryson direct occurrence mode',
-      nearlyEqual(directWithRadiusValley, directWithoutRadiusValley),
-      `without=${directWithoutRadiusValley} with=${directWithRadiusValley}`);
+    const withRadiusValley = computePlanetsAdvanced(applyAdvancedModules(resolveInputsForCalculation()));
+    assert('Radius-valley module remains effective with factorized occurrence',
+      !nearlyEqual(withRadiusValley, withoutRadiusValley),
+      'without=' + withoutRadiusValley + ' with=' + withRadiusValley);
     ADV.modules.radiusValley.enabled = false;
     ADV.enabled = false;
 
+    setBayesian('pre');
     if (byId('mc-basis-mode')) byId('mc-basis-mode').value = 'presetLocal';
-    const directBounds = getMonteCarloBoundsDescriptor(getSimulationOptions());
-    assert('Explicit presetLocal resolves to modified basis while overlay/direct mode is active',
-      directBounds.mode === MONTE_CARLO_BASIS_MODES.modifiedPresetLocal,
-      `got ${directBounds.mode}`);
+    const overlayBounds = getMonteCarloBoundsDescriptor(getSimulationOptions());
+    assert('Explicit presetLocal resolves to modified basis while supported overlay is active',
+      overlayBounds.mode === MONTE_CARLO_BASIS_MODES.modifiedPresetLocal,
+      'got ' + overlayBounds.mode);
 
     loadPreset('optimist');
     setBayesian('pre');
@@ -1110,10 +1403,8 @@ function runV217StateConsistencyTests() {
 }
 window.runV217StateConsistencyTests = runV217StateConsistencyTests;
 
-// Regression suite for the occurrence-mode GUI/state semantics: the exact "confusing case" from the
-// audit (factorized 0.084 -> 35,364 vs Bryson η⊕ direct 0.60 -> 252,599) plus a full preset × mode
-// matrix that proves the visible GUI, active button state, resolved state, and export metadata all
-// agree on whether the active occurrence term is factorized or eta_earth_direct.
+// Regression suite for supported factorized overlays and rejected legacy direct-mode requests.
+// The GUI, resolved state and export metadata must agree across every scenario.
 function runOccurrenceModeRegressionTests() {
   const results = [];
   function assert(name, cond, detail) {
@@ -1121,9 +1412,6 @@ function runOccurrenceModeRegressionTests() {
   }
   function approx(a, b, tol) {
     return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
-  }
-  function arraysEqual(x, y) {
-    return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => v === y[i]);
   }
   function deterministicNow() {
     return computePlanetsAdvanced(applyAdvancedModules(getInputs()));
@@ -1133,7 +1421,7 @@ function runOccurrenceModeRegressionTests() {
   const _savedOverride = astronomyOverrideMode;
 
   try {
-    // ---- A. The exact confusing case on the Kepler/Gaia / Bryson main preset. ----
+    // ---- A. The Kepler/Gaia baseline and the updated occurrence overlay. ----
 
     // B + C: Updated Kepler/Gaia posterior proxy keeps the factorized rocky/HZ values visible.
     loadPreset('kepler');
@@ -1151,75 +1439,25 @@ function runOccurrenceModeRegressionTests() {
     const postDet = deterministicNow();
     assert('R-A deterministic (Updated K/G) ≈ 35,364', approx(postDet, 35363.79, 2), `got ${postDet}`);
 
-    // F + G: Bryson η⊕ direct proxy — visible f_rocky/f_HZ may remain but must be made visually inert.
+    // A retired activation request cannot bypass editable factorized cards or alter this result.
+    const postExportBeforeRejectedMode = JSON.stringify(getAstronomyPriorExportSnapshot());
     setBayesian('bryson_eta_direct');
-    assert('R-A Bryson active button state', astronomyOverrideMode === 'bryson_eta_direct', `got ${astronomyOverrideMode}`);
-    assert('R-A visible f_rocky still 0.25 (not overwritten)', approx(rawNumber('f_composition'), 0.25, 1e-9), `got ${rawNumber('f_composition')}`);
-    assert('R-A visible f_HZ still 0.21 (not overwritten)', approx(rawNumber('f_orbit'), 0.21, 1e-9), `got ${rawNumber('f_orbit')}`);
-
-    // G (strengthened, requirement #5): each card greyed-out via class, inputs disabled/read-only,
-    // ± interval button disabled, and the exact "BYPASSED BY η⊕ NOT USED" label present.
+    assert('R-A retired mode cannot replace the selected post overlay',
+      astronomyOverrideMode === 'post' && getActiveOccurrenceMode() === 'factorized',
+      'Retired mode activated');
+    assert('R-A rejected mode preserves factorized result',
+      approx(deterministicNow(), postDet, 1e-9), 'Deterministic result changed');
+    assert('R-A rejected mode preserves astronomy export',
+      JSON.stringify(getAstronomyPriorExportSnapshot()) === postExportBeforeRejectedMode, 'Export changed');
+    assert('R-A no retired button or direct occurrence banner',
+      !byId('bayes-eta') && !byId('occurrence-mode-banner'), 'Retired UI remains');
     ['N_p_star', 'f_composition', 'f_orbit'].forEach(id => {
       const card = byId('card-' + id);
-      assert(`R-A G: card-${id} has class bypassed-by-eta`, !!card && card.classList.contains('bypassed-by-eta'), `class=${card && card.className}`);
       const input = byId(id);
-      assert(`R-A G: input ${id} disabled or read-only`, !!input && (input.disabled === true || input.readOnly === true), `disabled=${input && input.disabled} readOnly=${input && input.readOnly}`);
-      const toggleBtn = card && card.querySelector('.interval-toggle');
-      assert(`R-A G: interval button for ${id} disabled`, !!toggleBtn && toggleBtn.disabled === true, `disabled=${toggleBtn && toggleBtn.disabled}`);
-      const note = byId('eta-replaced-' + id);
-      assert(`R-A G: card-${id} shows exact label "BYPASSED BY η⊕ NOT USED"`,
-        !!note && (note.textContent || '').trim() === 'BYPASSED BY η⊕ NOT USED', `got "${note && note.textContent}"`);
+      assert('R-A factorized input remains editable: ' + id,
+        !!card && !card.classList.contains('bypassed-by-eta') && !!input && !input.disabled && !input.readOnly,
+        'Input bypassed or disabled');
     });
-
-    // H: active occurrence term is η⊕ = 0.60.
-    const brysonState = buildResolvedModelState();
-    assert('R-A active occurrence mode is eta_earth_direct', brysonState.occurrenceMode === 'eta_earth_direct', `got ${brysonState.occurrenceMode}`);
-    assert('R-A active occurrence term = η⊕ = 0.60', approx(brysonState.occurrenceTerm_used, 0.60, 1e-9), `got ${brysonState.occurrenceTerm_used}`);
-    assert('R-A bypassed diagnostic factorized product still = 0.084', approx(brysonState.factorizedOccurrenceTerm_visible, 0.084, 1e-6), `got ${brysonState.factorizedOccurrenceTerm_visible}`);
-
-    // H (presentation): the large lower "ACTIVE OCCURRENCE TERM" panel must be GONE; Bryson direct
-    // renders a single direct-mode banner (not the generic "Occurrence overlay active" text).
-    assert('R-A large lower active-occurrence-term panel removed', !byId('active-occurrence-term-card'), 'panel still present');
-    const banner = byId('occurrence-mode-banner');
-    assert('R-A Bryson direct mode renders #occurrence-mode-banner', !!banner, 'banner missing');
-    const bannerText = banner ? (banner.textContent || '') : '';
-    assert('R-A banner says "Direct η⊕ occurrence replacement active"',
-      /Direct η⊕ occurrence replacement active/.test(bannerText), `got "${bannerText}"`);
-    assert('R-A banner does NOT use generic "Occurrence overlay active" text',
-      !/Occurrence overlay active/.test(bannerText), `got "${bannerText}"`);
-    assert('R-A banner does NOT repeat the full multiplication 1.6 × 0.25 × 0.21',
-      !/1\.6\s*×\s*0\.25\s*×\s*0\.21/.test(bannerText), `got "${bannerText}"`);
-
-    // Upper Active Calculation State box remains the canonical summary (η⊕ direct + bypassed product).
-    renderActiveCalculationStateBox();
-    const upperHtml = (byId('active-calculation-state-body') || {}).innerHTML || '';
-    assert('R-A upper state box still shows η⊕ direct = 0.60',
-      /η⊕ direct =\s*<strong>0\.6<\/strong>/.test(upperHtml) || /η⊕ direct =\s*0\.6/.test(upperHtml.replace(/<[^>]+>/g, '')),
-      `got "${upperHtml}"`);
-    assert('R-A upper state box still shows bypassed diagnostic factorized product = 0.084',
-      /Bypassed diagnostic factorized product/.test(upperHtml) && /=\s*<strong>0\.084<\/strong>/.test(upperHtml),
-      `got "${upperHtml}"`);
-
-    // I: deterministic result ≈ 252,599 (= 35,363.79 × 0.60/0.084).
-    const brysonDet = deterministicNow();
-    assert('R-A deterministic (Bryson η⊕ direct) ≈ 252,599', approx(brysonDet, 252598.5, 3), `got ${brysonDet}`);
-    assert('R-A deterministic ratio Bryson/Updated = 0.60/0.084 (7.142857)', approx(brysonDet / postDet, 0.60 / 0.084, 1e-4), `ratio=${brysonDet / postDet}`);
-
-    // J: the GUI must visibly state that N_p_star, f_rocky, and f_HZ are not used in Bryson direct mode.
-    calculateDeterministic();
-    const alertsHtml = (byId('config-alerts-body') || {}).innerHTML || '';
-    assert('R-A J: result area states f_rocky/f_HZ are bypassed in Bryson direct mode',
-      /f_rocky, and f_HZ remain visible as diagnostics but are bypassed/.test(alertsHtml),
-      'bypass statement missing from rendered configuration warnings');
-
-    // Export agreement for the exact case.
-    const brysonSnap = getAstronomyPriorExportSnapshot();
-    assert('R-A export occurrence_mode = eta_earth_direct', brysonSnap.occurrence_mode === 'eta_earth_direct', `got ${brysonSnap.occurrence_mode}`);
-    assert('R-A export active_occurrence_term = eta_earth_bryson', brysonSnap.active_occurrence_term === 'eta_earth_bryson', `got ${brysonSnap.active_occurrence_term}`);
-    assert('R-A export eta_earth_bryson = 0.60', brysonSnap.eta_earth_bryson === 0.60, `got ${brysonSnap.eta_earth_bryson}`);
-    assert('R-A export replaced_terms = [N_p_star, f_composition, f_orbit]',
-      arraysEqual(brysonSnap.replaced_terms, ['N_p_star', 'f_composition', 'f_orbit']), `got ${JSON.stringify(brysonSnap.replaced_terms)}`);
-    assert('R-A export visible_terms_status = diagnostic_only', brysonSnap.visible_terms_status === 'diagnostic_only', `got ${brysonSnap.visible_terms_status}`);
 
     // ---- B. Full preset × occurrence-mode matrix. ----
     const scenarioNp = { kepler: 1.6, consensus: 1.5, optimist: 2.0, pessimist: 1.0 };
@@ -1241,33 +1479,18 @@ function runOccurrenceModeRegressionTests() {
         assert(`R-M ${preset}/${mode}: export occurrence_mode factorized`, snap.occurrence_mode === 'factorized' && snap.eta_earth_bryson === undefined, `mode=${snap.occurrence_mode} eta=${snap.eta_earth_bryson}`);
       });
 
-      // Bryson η⊕ direct must always show η⊕ = 0.60 and never let f_rocky/f_HZ drive the result.
+      // Direct occurrence is retired for every scenario, including when requested by an old caller.
       loadPreset(preset);
+      const factorizedBeforeRequest = deterministicNow();
+      const exportBeforeRequest = JSON.stringify(getAstronomyPriorExportSnapshot());
       setBayesian('bryson_eta_direct');
-      const det1 = deterministicNow();
-      // Mutating the bypassed factorized trio must not change the Bryson direct result.
-      if (byId('f_composition') && byId('f_orbit')) {
-        const savedC = byId('f_composition').value;
-        const savedO = byId('f_orbit').value;
-        byId('f_composition').value = String(Number(savedC) * 3 || 0.99);
-        byId('f_orbit').value = String(Number(savedO) * 3 || 0.99);
-        const det2 = deterministicNow();
-        byId('f_composition').value = savedC;
-        byId('f_orbit').value = savedO;
-        assert(`R-M ${preset}/bryson: f_rocky/f_HZ are not the active cause of the result`, approx(det1, det2, 1e-6), `det1=${det1} det2=${det2}`);
-      }
-      const stB = buildResolvedModelState();
-      assert(`R-M ${preset}/bryson: occurrence mode eta_earth_direct`, stB.occurrenceMode === 'eta_earth_direct', `got ${stB.occurrenceMode}`);
-      assert(`R-M ${preset}/bryson: active occurrence term = η⊕ = 0.60`, approx(stB.occurrenceTerm_used, 0.60, 1e-9), `got ${stB.occurrenceTerm_used}`);
-      const snapB = getAstronomyPriorExportSnapshot();
-      assert(`R-M ${preset}/bryson: export occurrence_mode eta_earth_direct`, snapB.occurrence_mode === 'eta_earth_direct', `got ${snapB.occurrence_mode}`);
-      assert(`R-M ${preset}/bryson: export active_occurrence_term eta_earth_bryson`, snapB.active_occurrence_term === 'eta_earth_bryson', `got ${snapB.active_occurrence_term}`);
-      // Cross-check the deterministic jump equals the occurrence-term ratio (host/habitability factors held fixed).
-      loadPreset(preset);
-      setBayesian('post');
-      const detPost = deterministicNow();
-      const postProxy = scenarioNp[preset] * 0.25 * 0.21;
-      assert(`R-M ${preset}: Bryson/Updated deterministic ratio = 0.60/${postProxy.toFixed(4)}`, approx(det1 / detPost, 0.60 / postProxy, 1e-4), `ratio=${det1 / detPost} expected=${0.60 / postProxy}`);
+      assert('R-M ' + preset + ': retired mode cannot activate',
+        astronomyOverrideMode === null && getActiveOccurrenceMode() === 'factorized',
+        'Retired mode activated');
+      assert('R-M ' + preset + ': rejected mode leaves deterministic result unchanged',
+        approx(deterministicNow(), factorizedBeforeRequest, 1e-9), 'Result changed');
+      assert('R-M ' + preset + ': rejected mode leaves export unchanged',
+        JSON.stringify(getAstronomyPriorExportSnapshot()) === exportBeforeRequest, 'Export changed');
     });
   } finally {
     if (_savedPreset && PRESETS[_savedPreset]) loadPreset(_savedPreset);
@@ -1282,7 +1505,7 @@ window.runOccurrenceModeRegressionTests = runOccurrenceModeRegressionTests;
 
 // Regression suite for the occurrence-mode BANNER (#occurrence-mode-banner) and the readable UI
 // labels. The banner must never become a sticky DOM artifact: it is removed before each re-render,
-// is absent for no-override and factorized overlays, and only Bryson η⊕ direct shows direct-mode text.
+// is absent for supported factorized overlays and rejected retired direct-mode requests.
 function runOccurrenceNoticeUiTests() {
   const results = [];
   function assert(name, cond, detail) {
@@ -1295,17 +1518,13 @@ function runOccurrenceNoticeUiTests() {
     return !!card && card.classList.contains('bypassed-by-eta') && !!input && (input.disabled || input.readOnly);
   }
   function bannerEl() { return byId('occurrence-mode-banner'); }
-  function bannerVisible() {
-    const n = bannerEl();
-    return !!n && n.style.display !== 'none' && (n.textContent || '').trim().length > 0;
-  }
   function bodyHasText(s) {
     const t = (document.body && (document.body.innerText || document.body.textContent)) || '';
     return t.indexOf(s) !== -1;
   }
   function ariaPressed(id) { const el = byId(id); return el ? el.getAttribute('aria-pressed') : null; }
   function allButtonsInactive() {
-    return ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && ariaPressed('bayes-eta') === 'false';
+    return ariaPressed('bayes-pre') === 'false' && ariaPressed('bayes-post') === 'false' && !byId('bayes-eta');
   }
   function upperHtml() {
     renderActiveCalculationStateBox();
@@ -1334,21 +1553,22 @@ function runOccurrenceNoticeUiTests() {
     assert('B Active calculation state shows N_p_star × f_rocky × f_HZ',
       /N_p_star × f_rocky × f_HZ/.test(upperHtml()), 'factorized term missing from state box');
 
-    // C. Bryson η⊕ direct proxy: banner present with direct-mode text, η⊕ = 0.60, cards bypassed.
+    // C. A legacy request for retired Bryson direct mode must leave the clean UI factorized.
     loadPreset('kepler');
     setBayesian('bryson_eta_direct');
-    assert('C astronomyOverrideMode === "bryson_eta_direct"', astronomyOverrideMode === 'bryson_eta_direct', `got ${astronomyOverrideMode}`);
-    assert('C active occurrence mode is eta_earth_direct', getActiveOccurrenceMode() === 'eta_earth_direct', `got ${getActiveOccurrenceMode()}`);
-    assert('C #occurrence-mode-banner present', bannerVisible(), 'banner missing/empty');
-    const cText = bannerEl() ? (bannerEl().textContent || '') : '';
-    assert('C banner says "Direct η⊕ occurrence replacement active"', /Direct η⊕ occurrence replacement active/.test(cText), `got "${cText}"`);
-    assert('C generic "Occurrence overlay active" text NOT visible', !bodyHasText('Occurrence overlay active'), 'generic text present');
-    assert('C N_p_star/f_composition/f_orbit cards bypassed+disabled',
-      cardBypassed('N_p_star') && cardBypassed('f_composition') && cardBypassed('f_orbit'), 'a card not bypassed/disabled');
-    const cUpper = upperHtml();
-    assert('C active occurrence term shows η⊕ = 0.60', /η⊕ direct =\s*0\.6/.test(cUpper.replace(/<[^>]+>/g, '')), `got "${cUpper}"`);
+    assert('C retired mode request leaves no active override',
+      astronomyOverrideMode === null, 'got ' + astronomyOverrideMode);
+    assert('C occurrence stays factorized',
+      getActiveOccurrenceMode() === 'factorized', 'got ' + getActiveOccurrenceMode());
+    assert('C no retired mode button or direct banner',
+      !byId('bayes-eta') && !bannerEl(), 'Retired direct UI remains');
+    assert('C occurrence cards remain active',
+      !cardBypassed('N_p_star') && !cardBypassed('f_composition') && !cardBypassed('f_orbit'),
+      'An occurrence card is bypassed');
+    assert('C upper state box shows factorized occurrence',
+      /Scenario factorized/.test(upperHtml()), 'Factorized state missing');
 
-    // D. After Bryson direct -> Updated K/G: direct banner disappears, bypass labels gone, no stale text.
+    // D. A rejected request followed by the updated overlay must leave no stale text.
     setBayesian('post');
     assert('D direct banner removed after switching to factorized overlay', !bannerEl(), 'banner still present');
     assert('D no stale "Direct η⊕ occurrence replacement active" text', !bodyHasText('Direct η⊕ occurrence replacement active'), 'stale direct text present');
@@ -1356,7 +1576,7 @@ function runOccurrenceNoticeUiTests() {
       !cardBypassed('N_p_star') && !cardBypassed('f_composition') && !cardBypassed('f_orbit'), 'a card still bypassed');
     assert('D no full-width banner visible (factorized banner disabled)', !bannerEl(), 'banner present');
 
-    // E. After any overlay/direct mode, click a main scenario preset -> fully cleared.
+    // E. After a rejected request, selecting a scenario must clear the active overlay.
     ['kepler', 'consensus', 'optimist', 'pessimist'].forEach(key => {
       setBayesian('bryson_eta_direct');
       loadPreset(key);
@@ -1371,18 +1591,18 @@ function runOccurrenceNoticeUiTests() {
 
     // F. Readable labels — the UI must never leak raw enums.
     loadPreset('kepler');
-    setBayesian('bryson_eta_direct');
+    setBayesian('pre');
     const fUpper = upperHtml();
     RAW_BANNED.forEach(raw => {
       assert(`F upper state box does not display raw "${raw}"`, fUpper.indexOf(raw) === -1, `found ${raw}`);
     });
     assert('F MC basis shows readable occurrence-override wording',
-      /preset-local with Bryson η⊕ direct override/.test(fUpper), `got "${fUpper}"`);
+      /preset-local with occurrence override/.test(fUpper), `got "${fUpper}"`);
     assert('F N_GHZ source shows "Visible N_GHZ field"', /Visible N_GHZ field/.test(fUpper), `got "${fUpper}"`);
     assert('F map manual_raw_N_GHZ -> Visible N_GHZ field', formatNGHZSourceLabel('manual_raw_N_GHZ') === 'Visible N_GHZ field', formatNGHZSourceLabel('manual_raw_N_GHZ'));
     assert('F map simple_galaxy_scaling -> Galaxy Settings / simple scaling', formatNGHZSourceLabel('simple_galaxy_scaling') === 'Galaxy Settings / simple scaling', formatNGHZSourceLabel('simple_galaxy_scaling'));
     assert('F map radial_ghz_integrator -> Radial GHZ integrator', formatNGHZSourceLabel('radial_ghz_integrator') === 'Radial GHZ integrator', formatNGHZSourceLabel('radial_ghz_integrator'));
-    assert('F map modifiedPresetLocal -> readable', monteCarloBasisPlainLabel('modifiedPresetLocal') === 'modified preset-local', monteCarloBasisPlainLabel('modifiedPresetLocal'));
+    assert('F map modifiedPresetLocal -> readable', monteCarloBasisPlainLabel('modifiedPresetLocal') === 'research-local', monteCarloBasisPlainLabel('modifiedPresetLocal'));
   } finally {
     if (_savedPreset && PRESETS[_savedPreset]) loadPreset(_savedPreset);
     else loadPreset('kepler');
@@ -1455,8 +1675,8 @@ function runMonteCarloDisplayConfigTests() {
   try {
     // ---- Pure label logic (independent of a successful run) ----
     const cLhsMod = getResolvedMonteCarloDisplayConfig({ engine: 'lhs', mcMode: 'modifiedPresetLocal' }, null, { effectiveBasis: 'modifiedPresetLocal' });
-    assert('Pure: LHS + modified preset-local interval label',
-      cLhsMod.intervalPrefixLabel === 'LATIN HYPERCUBE MODIFIED PRESET-LOCAL SAMPLED MODEL INTERVAL', cLhsMod.intervalPrefixLabel);
+    assert('Pure: LHS + research-local interval label',
+      cLhsMod.intervalPrefixLabel === 'LATIN HYPERCUBE RESEARCH-LOCAL SAMPLED MODEL INTERVAL', cLhsMod.intervalPrefixLabel);
     const cStdCustom = getResolvedMonteCarloDisplayConfig({ engine: 'standard', mcMode: 'customInput' }, null, { effectiveBasis: 'customInput' });
     assert('Pure: Standard + custom-input interval label',
       cStdCustom.intervalPrefixLabel === 'STANDARD MONTE CARLO CUSTOM-INPUT SAMPLED MODEL INTERVAL', cStdCustom.intervalPrefixLabel);
@@ -1755,11 +1975,21 @@ function runExceedanceChartTests() {
       s.points.every(p => p.logThreshold === p.x), 'logThreshold != x');
     assert('Pure: point.x strictly ascending (true log spacing)',
       s.points.every((p, i) => i === 0 || p.x > s.points[i - 1].x), 'x not ascending');
-    assert('Pure: point.threshold stays in real units (>= 1)',
-      s.points.every(p => p.threshold >= 1), 'threshold not real');
+    // Real units, not log10: thresholds may be below 1 (per-star yields), but must be the
+    // positive finite values of the series, with x = log10(threshold) checked separately.
+    assert('Pure: point.threshold stays in real units (positive, finite, equal to the series threshold)',
+      s.points.every((p, i) => Number.isFinite(p.threshold) && p.threshold > 0 && p.threshold === s.thresholds[i]),
+      'threshold not real');
+    const subOne = buildExceedanceSeries(Array.from({ length: 400 }, (_, i) => 1e-6 * (1 + (i % 100) / 10)));
+    assert('Pure: outputs below 1 keep real thresholds below 1',
+      subOne.ok && subOne.points.every(p => p.threshold > 0 && p.threshold < 1) && Math.max(...subOne.exceedance) > 90,
+      JSON.stringify(subOne.range));
+    // Chart labels use English grouping regardless of the browser's locale.
+    const readLabel = text => Number(text.replace(/,/g, ''));
     assert('Pure: reference markers use log10 x but display real thresholds',
       s.refMarkers.every(m => Math.abs(m.x - Math.log10(m.threshold)) < 1e-12
-        && m.label === '≥' + (m.threshold >= 1 ? Math.round(m.threshold).toLocaleString() : m.threshold.toExponential(1))),
+        && m.label === '≥' + formatExceedanceThreshold(m.threshold)
+        && Math.abs(readLabel(m.label.slice(1)) - m.threshold) / m.threshold <= 5e-4),
       JSON.stringify(s.refMarkers));
 
     // ---- End-to-end with Standard Monte Carlo ----
@@ -1789,8 +2019,8 @@ function runExceedanceChartTests() {
       assert('Standard: export marks second chart as exceedance_probability with log10 x',
         sec.chart_type === 'exceedance_probability'
         && sec.y_quantity === 'P(N >= threshold)'
-        && sec.x_quantity === 'log10_candidate_count_threshold'
-        && sec.x_display_quantity === 'candidate_count_threshold',
+        && sec.x_quantity === 'log10_model_output_threshold'
+        && sec.x_display_quantity === 'model_output_threshold',
         JSON.stringify(sec));
 
       // Tooltip must show the REAL threshold, never the log10 value.
@@ -1831,7 +2061,7 @@ function runExceedanceChartTests() {
       exceedanceState.exceedance.length === 0, 'state not cleared');
     const noDataText = (byId('exceedanceChart') || {}).textContent || '';
     assert('Empty input => empty-state message visible',
-      /Run Monte Carlo to generate exceedance probabilities|Exceedance chart unavailable/i.test(noDataText),
+      /Click Calculate to generate exceedance probabilities|Exceedance chart unavailable/i.test(noDataText),
       noDataText);
   } catch (e) {
     assert('Suite threw', false, String(e && e.message || e));
@@ -1934,25 +2164,20 @@ function buildMonteCarloDataExportSnapshot() {
   return {
     calculator: 'Are We Alone in the Universe? Earth-like Planet Calculator',
     export_type: 'monte_carlo_data',
-    version: '2.18',
+    version: '2.22',
     timestamp: new Date().toISOString(),
     preset: activePreset || 'custom',
     scenario_label: scenarioLabel,
     scenario_state: scenarioStateSnapshot,
+    result_semantics: getShareOutputSemantics(),
+    population_scope: typeof getPopulationScope === 'function' ? getPopulationScope() : null,
     galaxy: galaxyName,
     astronomy_prior_model: runMeta.astronomyPriorModel || getAstronomyPriorExportSnapshot(),
     resolved_model_state: resolvedModelState,
     pre_advanced_calculation_input_values: resolvedModelState.preAdvancedCalculationInputValues || resolvedModelState.calculationInputValues,
     final_effective_calculation_input_values: resolvedModelState.finalEffectiveCalculationInputValues || resolvedModelState.calculationInputValues,
-    occurrence_model: {
-      mode: resolvedModelState.occurrenceMode,
-      overlay_mode: resolvedModelState.occurrenceOverlayMode,
-      occurrence_term_used: resolvedModelState.occurrenceTerm_used,
-      occurrence_term_pre_advanced: resolvedModelState.occurrenceTerm_preAdvanced,
-      occurrence_term_final_used: resolvedModelState.occurrenceTerm_finalUsed,
-      eta_earth_used: resolvedModelState.etaEarth_used,
-      replaced_terms: resolvedModelState.replacedTerms
-    },
+    occurrence_model: buildOccurrenceExportSnapshot(resolvedModelState),
+    ...buildSamplingDiagnosticsForExport(runMeta),
     simulation: {
       iterations: Number.isFinite(Number(runMeta.requestedSamples))
         ? Number(runMeta.requestedSamples)
@@ -1978,6 +2203,7 @@ function buildMonteCarloDataExportSnapshot() {
       resolvedBasisLabel: mcDisplayCfg.resolvedBasisLabel,
       uncertaintyBasisLabel: runMeta.uncertaintyBasisLabel ?? null,
       robustEnvelopeCoverage: runMeta.robustEnvelopeCoverage || null,
+      endpointScenarios: runMeta.endpointScenarios || null,
       seed: Object.prototype.hasOwnProperty.call(runMeta, 'seed') ? runMeta.seed : null,
       seed_mode: runMeta.seedMode || null,
       prng: runMeta.prng || MONTE_CARLO_PRNG,
@@ -2011,8 +2237,8 @@ function buildMonteCarloDataExportSnapshot() {
     N_GHZ_resolved: (function() {
       const _eff = getEffectiveNGHZ();
       return {
-        galaxy_model_type: 'custom_galaxy_x',
-        galaxy_preset_evidence_level: 'user_defined_scaling_proxy',
+        galaxy_model_type: isGalaxySettingsEnabled ? 'custom_galaxy_x' : 'milky_way',
+        galaxy_preset_evidence_level: isGalaxySettingsEnabled ? 'user_defined_scaling_proxy' : 'milky_way_model_prior',
         raw_N_GHZ: sanitizePositiveInput('N_GHZ'),
         effective_N_GHZ: _eff.value,
         N_GHZ_source: getNGHZSource(),
@@ -2146,7 +2372,8 @@ function buildMonteCarloChartCaption(snapshot = {}) {
   const engineShort = mcCfg.short_engine_label || 'Monte Carlo';
   const engineFull = mcCfg.engine_label || 'Monte Carlo';
   const basis = mcCfg.effective_basis_label ? ` on a ${mcCfg.effective_basis_label.toLowerCase()} basis` : '';
-  return `${title}. The histogram shows valid ${engineFull} samples${basis} of the candidate count implied by the selected model assumptions. The shaded region marks the q2.5-q97.5 ${engineShort} sampled model interval (not an observational confidence interval). Vertical markers show the deterministic central estimate, ${engineShort} q50 median, and ${engineShort} arithmetic mean. The result is conditional on the selected preset and should not be interpreted as an observational census, detection claim, or validated habitability estimate.`;
+  const outputPlural = snapshot.result_semantics?.objectPlural || getShareOutputPlural();
+  return `${title}. The histogram shows valid ${engineFull} samples${basis} of the ${outputPlural} implied by the selected model assumptions. The shaded region marks the q2.5-q97.5 ${engineShort} sampled model interval (not an observational confidence interval). Vertical markers show the deterministic central estimate, ${engineShort} q50 median, and ${engineShort} arithmetic mean. The result is conditional on the selected preset and should not be interpreted as an observational census, detection claim, or validated habitability estimate.`;
 }
 
 function buildMonteCarloChartSpec(snapshot = buildMonteCarloDataExportSnapshot()) {
@@ -2243,6 +2470,9 @@ function buildMonteCarloChartSpec(snapshot = buildMonteCarloDataExportSnapshot()
   const simulation = snapshot.simulation || {};
   const galaxyLabel = getMonteCarloGalaxyLabel(snapshot.galaxy);
   const seedLabel = getMonteCarloSeedLabel(simulation);
+  const stage = snapshot.result_semantics || getShareOutputSemantics();
+  const outputPlural = stage.objectPlural || stage.nounPlural;
+  const scope = stage.galaxyScoped ? ' in ' + galaxyLabel : '';
   const subtitle = `Scenario: ${snapshot.scenario_label || snapshot.preset || 'custom'} | ${formatPublicationNumber(samples.length)} valid samples | ${engineFullLabel} engine | ${mcCfg.distribution_label || simulation.distribution || 'distribution n/a'} distribution | ${mcCfg.effective_basis_label || 'basis n/a'} | ${seedLabel}`;
 
   return {
@@ -2258,7 +2488,7 @@ function buildMonteCarloChartSpec(snapshot = buildMonteCarloDataExportSnapshot()
     title: buildMonteCarloChartTitle(snapshot),
     subtitle,
     caption: buildMonteCarloChartCaption(snapshot),
-    xAxisLabel: `Model-implied Earth-like candidate count in ${galaxyLabel} (${canUseLog ? 'log10' : 'linear'} scale), not an observational census`,
+    xAxisLabel: `Model-implied ${outputPlural}${scope} (${canUseLog ? 'log10' : 'linear'} scale), not an observational census`,
     yAxisLabel: 'Monte Carlo sample frequency',
     sourceLabel: MONTE_CARLO_CHART_SOURCE_LABEL,
     sourceUrl: MONTE_CARLO_CHART_SOURCE_URL,
@@ -2537,6 +2767,7 @@ function buildMonteCarloPackageReadme(snapshot) {
   const mcCfg = snapshot.mc_config || {};
   const engineShort = mcCfg.short_engine_label || 'Monte Carlo';
   const engineFull = mcCfg.engine_label || simulation.engine || 'Monte Carlo';
+  const outputPlural = snapshot.result_semantics?.objectPlural || getShareOutputPlural();
   return [
     'Are We Alone in the Universe? Earth-like Planet Calculator',
     'Monte Carlo export package',
@@ -2555,7 +2786,7 @@ function buildMonteCarloPackageReadme(snapshot) {
     `Effective basis: ${mcCfg.effective_basis_label || simulation.boundsLabel}`,
     `Correlation: ${mcCfg.correlation_label || simulation.correlation}`,
     `Seed: ${simulation.seed} (${simulation.seed_mode || 'random'})`,
-    `Iterations: ${Number.isFinite(Number(mcCfg.iterations ?? simulation.iterations)) ? Number(mcCfg.iterations ?? simulation.iterations).toLocaleString() : 'n/a'}`,
+    `Iterations: ${Number.isFinite(Number(mcCfg.iterations ?? simulation.iterations)) ? Number(mcCfg.iterations ?? simulation.iterations).toLocaleString('en-US') : 'n/a'}`,
     `PRNG: ${simulation.prng || MONTE_CARLO_PRNG} - ${simulation.prngDescription || MONTE_CARLO_PRNG_DESCRIPTION}`,
     `Interval type: ${mcCfg.interval_type || 'q2.5-q97.5 sampled model interval, not an observational confidence interval'}`,
     '',
@@ -2574,9 +2805,9 @@ function buildMonteCarloPackageReadme(snapshot) {
     '- chart.png: high-resolution raster chart, 1800x1200 px',
     '- chart.svg: vector chart',
     '- chart.pdf: vector PDF chart',
-    '- monte-carlo-data.json: raw finite numeric candidate-count samples and metadata',
+    '- monte-carlo-data.json: raw finite numeric active-output samples and metadata',
     '',
-    'The x-axis is model-implied candidate count, not an observational census.',
+    `The x-axis is model-implied ${outputPlural}, not an observational census.`,
     'Exports are generated from the latest current in-memory Monte Carlo samples; export does not rerun the simulation.'
   ].join('\n');
 }
@@ -2723,14 +2954,18 @@ async function exportMonteCarloPackage() {
 window.exportMonteCarloPackage = exportMonteCarloPackage;
 
 function buildLatexExportText() {
-  const rows = BASE_SAMPLE_IDS.map(function(id){
-    const lbl = (SENS_LABELS[id] || id).replace(/_/g, '\\_');
-    const sym = id.replace(/_/g, '\\_');
-    const m = rawNumber(id, NaN);
-    const lo = rawNumber(id + '_min', m);
-    const hi = rawNumber(id + '_max', m);
-    function fmt(v){ if (!Number.isFinite(v)) return '--'; return (Math.abs(v) < 0.001 || Math.abs(v) > 9999) ? v.toExponential(2) : v.toPrecision(4); }
-    return '  ' + lbl + ' & $' + sym + '$ & ' + fmt(m) + ' & ' + fmt(lo) + '--' + fmt(hi) + ' \\\\';
+  const full = typeof getResearchEquationFullInputs === 'function' ? getResearchEquationFullInputs() : null;
+  const terms = full ? getActiveEquationTerms(full) : [];
+  const sources = full ? getTermSources(full) : {};
+  const tex = value => String(value).replace(/[&%$#_{}]/g, '\\$&');
+  const fmt = v => !Number.isFinite(v) ? '--' : Number(v.toPrecision(6)).toString();
+  const rows = terms.map(term => {
+    const id = term.key;
+    const source = sources[id];
+    const label = source?.by || SENS_LABELS[id] || id;
+    const base = BASE_SAMPLE_IDS.includes(id) && !source?.by && rawNumber(id, NaN) === term.value;
+    const bounds = base ? fmt(rawNumber(id + '_min', NaN)) + '--' + fmt(rawNumber(id + '_max', NaN)) : '--';
+    return '  ' + tex(label) + ' & $' + term.latex + '$ & ' + fmt(term.value) + ' & ' + bounds + ' \\\\';
   }).join('\n');
 
   const det = hasUsableDeterministicCalculation() ? deterministicPlanets.toExponential(3) : '--';
@@ -2765,19 +3000,21 @@ function buildLatexExportText() {
           : (hasCurrentMc ? 'Monte Carlo q50/median count' : 'deterministic central count'));
 
   const astronomyPriorLabel = getAstronomyPriorModel().shortLabel || 'Scenario astronomy values';
+  const outputHeadline = getShareOutputHeadline();
 
   return (
-    '% Are We Alone in the Universe? Earth-like Planet Calculator v2.18\n' +
+    '% Are We Alone in the Universe? Earth-like Planet Calculator v2.22\n' +
     '% Exported: ' + new Date().toISOString() + '\n' +
     '% Scenario: ' + (typeof getScenarioExportLabel === 'function' ? getScenarioExportLabel() : (activePreset || 'custom')) + ' | Galaxy: ' + galaxyName + ' | Occurrence model: ' + astronomyPriorLabel + '\n\n' +
     '% MC mode: ' + exportedMcMode + ' | Uncertainty basis: ' + exportedBasis + ' | simulationCompleted: ' + String(!!simulationCompleted) + ' | MC state: ' + mcState + '\n' +
     '% Active distance model: ' + distanceModelLabel + ' | Distance count basis: ' + distanceBasisLabel + '\n\n' +
-    '% Scope note: LaTeX export is a compact parameter/result table. Full SETI signal context, Fermi tension, and historical context are available in the JSON export.\n\n' +
+    '% Input bounds are not sampled quantiles. Derived terms have no direct input bounds.\n' +
+    '% Scope note: LaTeX export is a compact parameter/result table. SETI diagnostics and any applicable hypothetical light-travel context are in the JSON export.\n\n' +
     '\\begin{table}[h!]\n\\centering\n' +
-    '\\caption{Parameter values for the ' + galaxyName + ' modelled Earth-like candidate estimate (' + (typeof getScenarioExportLabel === 'function' ? getScenarioExportLabel() : (activePreset || 'custom')) + ', ' + astronomyPriorLabel + ' occurrence model).}\n' +
+    '\\caption{Parameter values for the ' + galaxyName + ' ' + outputHeadline + ' (' + (typeof getScenarioExportLabel === 'function' ? getScenarioExportLabel() : (activePreset || 'custom')) + ', ' + astronomyPriorLabel + ' occurrence model).}\n' +
     '\\label{tab:earth-like-candidate-params}\n' +
     '\\begin{tabular}{lccc}\n\\hline\n' +
-    'Parameter & Symbol & Central & Range / uncertainty interval \\\\\n\\hline\n' +
+    'Active term & Symbol & Effective & Input bounds \\\\\n\\hline\n' +
     rows + '\n\\hline\n' +
     '\\multicolumn{4}{l}{\\textit{Results}} \\\\\n\\hline\n' +
     '  Deterministic central & $N_{\\mathrm{det}}$ & ' + det + ' & -- \\\\\n' +
@@ -2802,13 +3039,12 @@ function exportLatex() {
 }
 window.exportLatex = exportLatex;
 
-// This BibTeX list repeats the source registry. Update both, or wire this to the registry.
-function exportBibtex() {
+function buildBibliographyText() {
   const bib =
-    '% BibTeX references - Are We Alone in the Universe? Earth-like Planet Calculator v2.18\n' +
+    '% BibTeX references - Are We Alone in the Universe? Earth-like Planet Calculator v2.22\n' +
     '% Exported: ' + new Date().toISOString() + '\n\n' +
     '@article{Drake1965,\n  author={Drake, Frank},\n  title={The Radio Search for Intelligent Extraterrestrial Life},\n  journal={Current Aspects of Exobiology},\n  year={1965},\n  pages={323--345}\n}\n\n' +
-    '@article{Lineweaver2004,\n  author={Lineweaver, Charles H.},\n  title={The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way},\n  journal={Science},\n  volume={303},\n  number={5654},\n  pages={59--62},\n  year={2004},\n  doi={10.1126/science.1092322}\n}\n\n' +
+    '@article{Lineweaver2004,\n  author={Lineweaver, Charles H. and Fenner, Yeshe and Gibson, Brad K.},\n  title={The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way},\n  journal={Science},\n  volume={303},\n  number={5654},\n  pages={59--62},\n  year={2004},\n  doi={10.1126/science.1092322}\n}\n\n' +
     '@article{Sandberg2018,\n  author={Sandberg, Anders and Drexler, Eric and Ord, Toby},\n  title={Dissolving the Fermi Paradox},\n  year={2018},\n  eprint={1806.02404},\n  archivePrefix={arXiv}\n}\n\n' +
     '@book{Cirkovic2018,\n  author={\\\'Cirkovi\\\'c, Milan M.},\n  title={The Great Silence: Science and Philosophy of Fermi\\\'s Paradox},\n  publisher={Oxford University Press},\n  year={2018},\n  url={https://books.google.com/books?id=G4FZDwAAQBAJ}\n}\n\n' +
     '@article{Hart1975,\n  author={Hart, Michael H.},\n  title={Explanation for the Absence of Extraterrestrials on Earth},\n  journal={Quarterly Journal of the Royal Astronomical Society},\n  volume={16},\n  pages={128--135},\n  year={1975}\n}\n\n' +
@@ -2822,7 +3058,34 @@ function exportBibtex() {
     '@article{MadauDickinson2014,\n  author={Madau, Piero and Dickinson, Mark},\n  title={Cosmic Star-Formation History},\n  journal={Annual Review of Astronomy and Astrophysics},\n  volume={52},\n  pages={415--486},\n  year={2014},\n  doi={10.1146/annurev-astro-081811-125615}\n}\n\n' +
     '@article{Saltelli2010,\n  author={Saltelli, Andrea and Annoni, Paola and Azzini, Ivano and Campolongo, Francesca and Ratto, Marco and Tarantola, Stefano},\n  title={Variance based sensitivity analysis of model output. Design and estimator for the total sensitivity index},\n  journal={Computer Physics Communications},\n  volume={181},\n  number={2},\n  pages={259--270},\n  year={2010},\n  doi={10.1016/j.cpc.2009.09.018}\n}';
 
-  const blob = new Blob([bib], { type: 'text/plain' });
+  const seen = new Set();
+  const extra = [];
+  const clean = value => String(value).replace(/[{}\\]/g, '').replace(/\s+/g, ' ').trim();
+  const titleField = value => clean(value).replace(/[&#%_$]/g, '\\$&');
+  function add(label, source) {
+    const url = clean(source.url);
+    const doi = source.doi || url.match(/^https:\/\/doi\.org\/(.+)/i)?.[1];
+    if (!/^https?:\/\//.test(url) || seen.has(url) || (doi && seen.has(doi))) return;
+    seen.add(url);
+    if (doi) seen.add(doi);
+    if (bib.includes(url) || (doi && bib.includes('doi={' + doi + '}'))) return;
+    const fields = ['title={{' + titleField(source.title || label) + '}}', 'url={' + url + '}'];
+    if (doi) fields.push('doi={' + clean(doi) + '}');
+    const year = label.match(/\b(?:19|20)\d{2}\b/)?.[0];
+    if (year) fields.push('year={' + year + '}');
+    fields.push('note={' + titleField(label) + '}');
+    extra.push('@misc{CalculatorRef' + (extra.length + 1) + ',\n  ' + fields.join(',\n  ') + '\n}');
+  }
+  for (const [label, source] of Object.entries(globalThis.SOURCE_LINKS || {})) add(label, source);
+  document.querySelectorAll('.intro-references a[href],.galaxy-data-panel a[href],.adv-module-body a[href]').forEach(a => {
+    const label = a.textContent.trim() || a.title;
+    if (label) add(label, {url: a.href, title: a.title || label});
+  });
+  return bib + '\n\n' + extra.join('\n\n') + '\n';
+}
+
+function exportBibtex() {
+  const blob = new Blob([buildBibliographyText()], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -2831,4 +3094,3 @@ function exportBibtex() {
   URL.revokeObjectURL(url);
 }
 window.exportBibtex = exportBibtex;
-

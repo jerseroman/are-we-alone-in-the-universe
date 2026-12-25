@@ -89,9 +89,6 @@ function clamp01(value) {
 }
 
 function occurrenceTerm(inp) {
-  if (inp._occurrence_mode === 'eta_earth_direct') {
-    return Number.isFinite(inp._eta_earth_bryson) ? inp._eta_earth_bryson : 0;
-  }
   return Math.max(0, inp.N_p_star || 0) *
     clamp01(inp.f_composition || 0) *
     clamp01(inp.f_orbit || 0);
@@ -142,10 +139,11 @@ function randomizeInput(inp, rng, counters) {
   if (!complexEnabled) inp.f_complex_life = 1;
   if (!xEnabled) inp.f_x = 1;
 
+  // Stale inputs from earlier saves must not bypass any active factor.
   if (rng() < 0.28) {
     inp._occurrence_mode = 'eta_earth_direct';
     inp._eta_earth_bryson = randomFraction(rng);
-    counters.occurrence_direct_cases += 1;
+    counters.legacy_occurrence_metadata_cases += 1;
   } else {
     delete inp._occurrence_mode;
     delete inp._eta_earth_bryson;
@@ -182,10 +180,6 @@ function oracleCase(index, inp, actual) {
       parameterOrder.push(key);
     }
   }
-  if (inp._occurrence_mode === 'eta_earth_direct') {
-    values._eta_earth_bryson = inp._eta_earth_bryson;
-    parameterOrder.push('_eta_earth_bryson');
-  }
   return {
     index,
     action: 'high-throughput-raw-core-fuzz',
@@ -194,10 +188,7 @@ function oracleCase(index, inp, actual) {
       values,
       enable_complex: inp.f_complex_life !== 1,
       enable_x: inp.f_x !== 1,
-      occurrence: {
-        mode: inp._occurrence_mode || 'factorized',
-        etaEarthBryson: inp._eta_earth_bryson ?? null
-      }
+      occurrence: { mode: 'factorized' }
     },
     actual: {
       deterministic: actual,
@@ -250,7 +241,7 @@ export async function runHighThroughputRandomCoreFuzz(outDir, options = {}) {
   const counters = {
     calculations: 0,
     advanced_cases: 0,
-    occurrence_direct_cases: 0,
+    legacy_occurrence_metadata_cases: 0,
     h2o_disabled_cases: 0,
     chnops_disabled_cases: 0,
     complex_disabled_cases: 0,
@@ -304,7 +295,7 @@ export async function runHighThroughputRandomCoreFuzz(outDir, options = {}) {
         calculations_per_second: Math.round(counters.calculations / elapsedSeconds),
         python_oracle_sample_cases: samples.length,
         advanced_cases: counters.advanced_cases,
-        occurrence_direct_cases: counters.occurrence_direct_cases,
+        legacy_occurrence_metadata_cases: counters.legacy_occurrence_metadata_cases,
         failures: failures.length
       };
       writeProgress(progressFile, progress);
@@ -333,7 +324,7 @@ export async function runHighThroughputRandomCoreFuzz(outDir, options = {}) {
     raw_random_calculations: counters.calculations,
     calculations_per_second: calculationsPerSecond,
     advanced_cases: counters.advanced_cases,
-    occurrence_direct_cases: counters.occurrence_direct_cases,
+    legacy_occurrence_metadata_cases: counters.legacy_occurrence_metadata_cases,
     h2o_disabled_cases: counters.h2o_disabled_cases,
     chnops_disabled_cases: counters.chnops_disabled_cases,
     complex_disabled_cases: counters.complex_disabled_cases,
@@ -362,7 +353,7 @@ export async function runHighThroughputRandomCoreFuzz(outDir, options = {}) {
     `Raw random calculations: ${summary.raw_random_calculations}`,
     `Calculations per second: ${summary.calculations_per_second}`,
     `Advanced-factor cases: ${summary.advanced_cases}`,
-    `Occurrence direct cases: ${summary.occurrence_direct_cases}`,
+    `Cases with obsolete occurrence metadata: ${summary.legacy_occurrence_metadata_cases}`,
     `Python oracle sample cases: ${summary.python_oracle_sample_cases}`,
     `Python oracle status: ${summary.python_oracle_status}`,
     `Max abs error: ${summary.max_abs_error}`,

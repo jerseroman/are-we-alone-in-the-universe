@@ -268,8 +268,8 @@ function createHarness() {
   elements.get('model-3d-disk').checked = true;
   elements.get('model-3d-sphere').checked = true;
   elements.get('adv_scale_length').value = '2.6';
-  elements.get('adv_ghz_inner').value = '4.0';
-  elements.get('adv_ghz_outer').value = '13.0';
+  elements.get('adv_ghz_inner').value = '7.0';
+  elements.get('adv_ghz_outer').value = '9.0';
   elements.get('adv_met_thresh').value = '-1.0';
   elements.get('adv_radial_bins').value = '100';
   elements.get('adv_temporal_R').value = '8.0';
@@ -343,7 +343,6 @@ function createHarness() {
         loadPreset,
         setBayesian,
         initBaseEvents,
-        applyGalaxyPresetSelection,
         invalidateResults,
         invalidateScenarioResults,
         invalidateDisplayOrDistanceOnly,
@@ -380,9 +379,6 @@ function createHarness() {
           const el = document.getElementById(id);
           if (!el) throw new Error('Unknown element: ' + id);
           el.value = String(value);
-          // Mirror what the real input listener in app.js does so the harness
-          // exercises the per-field edit tracking used by hybrid bounds.
-          if (typeof recordParameterFieldEdit === 'function') recordParameterFieldEdit(id);
         },
         setChecked(id, value) {
           const el = document.getElementById(id);
@@ -524,8 +520,8 @@ function runEditPath(field, value) {
     fail(`${field}: initial scenario label is ${beforeState.label}.`);
   }
 
-  if (beforeBounds.label === 'Scenario-local preset uncertainty' && beforeBounds.mode === 'presetLocal') {
-    pass(`${field}: initial Pessimist uses scenario-local preset uncertainty.`);
+  if (beforeBounds.label === 'Baseline-local uncertainty' && beforeBounds.mode === 'presetLocal') {
+    pass(`${field}: initial Pessimist uses baseline-local uncertainty.`);
   } else {
     fail(`${field}: initial Pessimist bounds label is "${beforeBounds.label}" (mode "${beforeBounds.mode}").`);
   }
@@ -547,13 +543,13 @@ function runEditPath(field, value) {
   assertIncludes(`${field}: preset description`, presetDescription, 'Modified Pessimist / Rare Earth');
   assertIncludes(`${field}: preset description`, presetDescription, 'no longer the unchanged preset scenario');
   assertIncludes(`${field}: configuration warning`, configWarnings, 'You edited a Pessimist / Rare Earth value');
-  assertIncludes(`${field}: configuration warning`, configWarnings, 'modified preset-local uncertainty');
+  assertIncludes(`${field}: configuration warning`, configWarnings, 'research-local uncertainty');
 
   if (
     modifiedBounds.mode === 'modifiedPresetLocal' &&
-    modifiedBounds.label === 'Modified preset-local uncertainty / Uses visible bounds for edited fields and preset-local uncertainty for unchanged preset fields'
+    modifiedBounds.label === 'Research-local uncertainty / Uses visible bounds for changed fields and baseline-local uncertainty for unchanged fields'
   ) {
-    pass(`${field}: modified Pessimist uses modified preset-local uncertainty.`);
+    pass(`${field}: modified Pessimist uses research-local uncertainty.`);
   } else {
     fail(`${field}: modified bounds were not the expected modified preset-local label: ${JSON.stringify(modifiedBounds)}.`);
   }
@@ -572,14 +568,14 @@ function runEditPath(field, value) {
     fail(`${field}: Monte Carlo summary bounds mismatch: ${summary.boundsMode} / ${summary.boundsLabel}.`);
   }
 
-  assertIncludes(`${field}: simulation model line`, harness.getHtml('simulationModel'), 'Modified preset-local uncertainty');
+  assertIncludes(`${field}: simulation model line`, harness.getHtml('simulationModel'), 'Research-local uncertainty');
 
   harness.forceDistanceReady();
   const universeHtml = harness.buildUniverseScaleHtml('mc');
   const universeBasis = harness.getUniverseScaleBasis('mc');
 
   assertIncludes(`${field}: Universe scale HTML`, universeHtml, 'Modified Pessimist / Rare Earth');
-  assertIncludes(`${field}: Universe scale HTML`, universeHtml, 'Modified preset-local uncertainty');
+  assertIncludes(`${field}: Universe scale HTML`, universeHtml, 'Research-local uncertainty');
 
   if (universeBasis.label.includes(summary.boundsLabel)) {
     pass(`${field}: Universe scale basis matches Monte Carlo bounds basis.`);
@@ -599,7 +595,8 @@ function runCoreStateTransitionTests() {
     // Named galaxy presets (MW/M31/M81/NGC5128) were removed. Galaxy selection now
     // resolves to the single user-defined "Custom Galaxy X" scaling scenario and must
     // never overwrite the raw N_GHZ input field, nor block Monte Carlo.
-    harness.applyGalaxyPresetSelection();
+    harness.initBaseEvents();
+    harness.dispatch('enable-galaxy-settings', 'click');
     const afterSelectNghz = harness.getValue('N_GHZ');
     harness.calculateDeterministic();
     const summary = harness.monteCarloCalculate({
@@ -686,12 +683,12 @@ function runCoreStateTransitionTests() {
       consensusPostState.state === 'modified' &&
       consensusPreState.state === 'preset' &&
       consensusPreState.activePreset === 'consensus' &&
-      brysonDirectMode === 'eta_earth_direct' &&
+      brysonDirectMode === 'factorized' &&
       brysonPostNp === keplerNpBeforeBryson &&
       bryson.getValue('f_orbit') === '0.21' &&
       bryson.getValue('f_composition') === '0.25'
     ) {
-      pass('Occurrence overlays reconcile back to clean matching presets and Bryson direct does not leak stale factorized values.');
+      pass('Occurrence overlays reconcile back to clean matching presets and retired Bryson activation leaves factorized values intact.');
     } else {
       fail(`Occurrence overlay reconciliation regression: kepler pre=${JSON.stringify(preState)}, kepler post=${JSON.stringify(postState)}, consensus post=${JSON.stringify(consensusPostState)}, consensus pre=${JSON.stringify(consensusPreState)}, brysonMode=${brysonDirectMode}, brysonNp=${brysonPostNp}/${keplerNpBeforeBryson}.`);
     }
@@ -818,15 +815,15 @@ if (RUN_DEEP) {
   const warnings = harness.getConfigurationWarnings().map(w => w.text).join('\n');
 
   if (summary.boundsMode === 'modifiedPresetLocal') {
-    pass('N_GHZ scale regression uses modified preset-local uncertainty after edit.');
+    pass('N_GHZ scale regression uses research-local uncertainty after edit.');
   } else {
     fail(`N_GHZ scale regression used ${summary.boundsMode} instead of modifiedPresetLocal.`);
   }
 
   assertIncludes('N_GHZ scale regression warning', warnings, 'You edited a Pessimist / Rare Earth value');
-  assertIncludes('N_GHZ scale regression warning', warnings, 'modified preset-local uncertainty');
+  assertIncludes('N_GHZ scale regression warning', warnings, 'research-local uncertainty');
   assertIncludes('N_GHZ scale regression Universe scale', universeHtml, 'Modified Pessimist / Rare Earth');
-  assertIncludes('N_GHZ scale regression Universe scale', universeHtml, 'Modified preset-local uncertainty');
+  assertIncludes('N_GHZ scale regression Universe scale', universeHtml, 'Research-local uncertainty');
 }
 
 {
@@ -994,10 +991,10 @@ runRoundtripCase(
 
   let history = harness.readHistoryStore().items;
   const first = history[history.length - 1];
-  if (first && first.activeDistanceModel === 'radial GHZ density' && /Monte Carlo q50/.test(first.activeDistanceCountBasis || '')) {
-    pass('History stores radial/default active distance model and MC q50 basis.');
+  if (first && first.activeDistanceModel === '3D GHZ disk' && /Monte Carlo q50/.test(first.activeDistanceCountBasis || '')) {
+    pass('History stores the finite 3D disk by default and the MC q50 basis.');
   } else {
-    fail(`History did not store radial/default basis: ${JSON.stringify(first)}`);
+    fail(`History did not store the default 3D disk basis: ${JSON.stringify(first)}`);
   }
 
   const json = harness.buildJSONExportSnapshot();
@@ -1017,8 +1014,8 @@ runRoundtripCase(
   history = harness.readHistoryStore().items;
   const second = history[history.length - 1];
 
-  if (first.activeDistanceModel === 'radial GHZ density' && second.activeDistanceModel === '2D GHZ annulus') {
-    pass('History preserves old radial entry and records later 2D basis separately.');
+  if (first.activeDistanceModel === '3D GHZ disk' && second.activeDistanceModel === '2D GHZ annulus') {
+    pass('History preserves the 3D disk entry and records the later 2D basis separately.');
   } else {
     fail(`History did not preserve active distance models across changes: first=${JSON.stringify(first)}, second=${JSON.stringify(second)}`);
   }
@@ -1265,7 +1262,7 @@ for (const presetKey of presetKeys) {
   if (
     summary &&
     summary.boundsMode === 'modifiedPresetLocal' &&
-    /Modified preset-local uncertainty/.test(summary.boundsLabel) &&
+    /Research-local uncertainty/.test(summary.boundsLabel) &&
     editedState.basis === 'visible-input-bounds' &&
     unchangedState.basis === 'scenario-local' &&
     json.simulation.mcMode === 'modifiedPresetLocal' &&

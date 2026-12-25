@@ -1,6 +1,6 @@
 # Parameter Registry
 
-_This document remains applicable to v2.18 unless otherwise stated. No scientific parameter registry values changed in v2.18._
+_Revised for v2.20._
 
 The calculator keeps an auditable scientific parameter registry in `src/scientific-parameters.js`. The registry records the central value, min/max bounds, source metadata, and value semantics for the core parameters used by the base calculator.
 
@@ -8,7 +8,17 @@ The registry is a transparency aid inside a literature-informed exploratory mode
 
 ## Central Value
 
-The `central` value is the value loaded into the calculator as the default midpoint for a parameter. Deterministic calculations use central values unless the user changes the inputs or loads a scenario preset.
+The `central` value is the registry reference, **not necessarily the startup value**. The initial Kepler/Gaia scenario supplies `provenance.startupValue` (for example 1.6 planets per star versus the reference 1.5). Only selected, non-replaced terms enter the calculation. The startup star count with three filters is 10¹⁰ × 0.08 × 0.75 = 600,000,000 age-qualified host stars, not planets.
+
+## Provenance and applicability
+
+Each base parameter records its `unit`, `valueDomain` (null maximum means no finite physical ceiling here), `referenceValue`, `scenarioBounds` and `startupValue` in `provenance`. It also records `provenance.population`, `denominator`, `evidenceRole`, `sourceKeys`, `sourceLocation`, and `uncertaintyBasis`. Resolve the keys in `SOURCE_LINKS` to obtain the reading URL, title and DOI where available. A preprint DOI identifies the preprint; a catalogue link identifies a changeable record. An evidence location describes the supporting context. It is not a claim that a paper quoted the calculator's default or interval.
+
+The age multiplier transfers the fraction older than the Sun within the time-selected GHZ model of [Lineweaver et al. (2004), abstract](https://doi.org/10.1126/science.1092322). It is not an observed age distribution or a universal 4 Gyr threshold. Disable the filter if the same condition is already included in the host count.
+
+The optional occurrence comparison requires all four separate planet, composition, HZ and size terms. [Bryson et al. (2021), abstract](https://doi.org/10.3847/1538-3881/abc418) report conservative-HZ estimates of 0.37 and 0.60 planets per star under different completeness extrapolations for 0.5–1.5 Earth radii and 4800–6300 K hosts. These are not confidence limits. An unmatched host selection or size definition precludes a like-for-like comparison.
+
+The atmospheric retention diagnostic uses only selected model benchmarks from [Van Looveren et al. (2025), Table 1 and Figures 3 and 5](https://doi.org/10.1051/0004-6361/202452998). The interface is limited to 0.1–1.2 solar masses, 0.5–12 Gyr and an Earth-mass planet. Neither a radial width nor an instantaneous escape threshold is a fraction of planets retaining atmospheres. Unsupported combinations show no interpolated estimate. The prebiotic UV factor likewise represents a scenario fraction; it does not calculate the incident UV dose.
 
 Scenario presets can set different central values. Selecting a named preset resets the displayed min/max fields to the registry/default bounds, then unedited named presets use scenario-local Monte Carlo sampling bands centered on the selected preset central values.
 
@@ -54,6 +64,18 @@ The current preset structure uses:
 
 These values are GHZ star-count priors derived from GHZ reasoning and adopted Milky Way star-count assumptions. Users should expect deterministic outputs to change when `N_GHZ` changes because it is a leading multiplicative factor.
 
+The optional radial GHZ integrator computes its own star count from an exponential disk. Its default annulus of 7–9 kpc and the resulting count of about `2.1e10` are described in `docs/DISTANCE_MODEL_METHOD.md`.
+
+## Occurrence model and retired Bryson η⊕ direct option
+
+The interactive calculator supports individually selected factorized occurrence cards and the pre/post rocky/HZ overlays. The Bryson η⊕ direct option has been removed from the interface and is rejected by the public occurrence-mode actions. Bryson et al. remains a literature reference; citing the paper does not select a direct calculation mode.
+
+**Active calculation.** The product uses `N_p_star × f_composition × f_orbit` for the selected cards. Legacy direct-mode fields do not override the product, neutralize `f_size` or change the list of sampled factors. The separate Radius-Valley option can still supply a joint rocky/size assumption. Import rejects unsupported overlays; reproduce historical direct-mode runs with their original software.
+
+**Literature comparison only.** [Bryson et al. (2021)](https://doi.org/10.3847/1538-3881/abc418) estimate occurrence for 0.5–1.5 R⊕ planets around stars at 4800–6300 K. For a conservative habitable zone their two central estimates are 0.37 and 0.60 planets per star under different completeness extrapolations. These are not confidence limits. The calculator's chosen hosts, size and composition criteria can differ from the study population.
+
+When the four separate factors are selected, the calculator compares their positive product with the two conservative-HZ estimates only. With the Kepler/Gaia preset values the product is about 0.046 planets per star, below both estimates. The split into factors is a model approximation. No comparison is made if a radius-valley replacement supplies a combined term.
+
 ## Calibration Badge Taxonomy
 
 The calculator uses compact calibration badges beside displayed defaults:
@@ -71,7 +93,7 @@ The calculator uses compact calibration badges beside displayed defaults:
 
 ## Galaxy Settings Source Note
 
-Galaxy Settings are user-defined model inputs. Star counts, disk geometry, thickness, and distance values are approximate configurable priors unless a specific source table is selected and cited for a future named-galaxy preset.
+Star-count normalization, disk geometry, thickness and distances are configurable model inputs. The optional [Galactic profile selections](DISTANCE_MODEL_METHOD.md) change the radial shape without using source totals as population counts. Their normalization and population-transfer assumptions remain separate from the fitted profiles.
 
 Future recalibration note: if named-galaxy presets are reintroduced, their star counts and geometry should be reviewed against one consistent stellar-mass or star-count source table before being presented as calibrated defaults.
 

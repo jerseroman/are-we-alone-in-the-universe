@@ -21,7 +21,7 @@ The runner writes JSON and Markdown evidence into `audit-output/<run-id>/`.
 | 1 | Metamorphic / property-based invariant audit | `tools/vvuq-audit/next-audit-suite.mjs`, core metamorphic component |
 | 2 | UI -> internal state -> display metamorphic audit | `tools/vvuq-audit/next-audit-suite.mjs`, UI/state/display component |
 | 3 | Export metamorphic audit | Existing `export-consistency-audit.mjs`, orchestrated by next suite |
-| 4 | Bryson/direct occurrence exclusivity audit | Core metamorphic component |
+| 4 | Factorized occurrence and legacy metadata audit | Core metamorphic component |
 | 5 | Advanced modules metamorphic audit | Core metamorphic component |
 | 6 | Preset restoration invariant audit | Core metamorphic component |
 | 7 | Monte Carlo distribution invariant audit | Core metamorphic component |

@@ -4,7 +4,7 @@ import { ensureDir, parseArgs, readJson, repoRoot, runCommand, writeJson, writeT
 
 const MODEL_AREAS = [
   { area: 'deterministic base product', covered: true, evidence: 'Python snapshot oracle and random-state oracle' },
-  { area: 'Bryson eta-Earth direct occurrence', covered: true, evidence: 'random-state oracle occurrence mode support' },
+  { area: 'factorized planet occurrence', covered: true, evidence: 'random-state oracle multiplies planets per star, composition and orbit' },
   { area: 'SETI/Fermi lambda and P>=1', covered: true, evidence: 'Python snapshot oracle' },
   { area: 'random GUI resolved-state deterministic checks', covered: true, evidence: 'cross-implementation random UI oracle' },
   { area: 'advanced modules deterministic effects', covered: false, evidence: 'Node-resolved state is checked; independent Python implementation is not complete' },

@@ -65,8 +65,8 @@ function createDocumentStub() {
   ensure('model-3d-disk').checked = true;
   ensure('model-3d-sphere').checked = true;
   ensure('adv_scale_length', 2.6);
-  ensure('adv_ghz_inner', 4.0);
-  ensure('adv_ghz_outer', 13.0);
+  ensure('adv_ghz_inner', 7.0);
+  ensure('adv_ghz_outer', 9.0);
   ensure('adv_met_thresh', -1.0);
   ensure('adv_radial_bins', 100);
   ensure('adv_temporal_R', 8.0);
@@ -455,7 +455,13 @@ if (
 }
 
 {
-  const expectedRadialLy = 324.04297476114874;
+  // GHZ annulus 7–9 kpc (Lineweaver et al. 2004) around the observer at R0 = 8 kpc. Re-anchored
+  // from 162.370563144 when the radial rings were clipped to the annulus (the old bin-centre rule
+  // mis-weighted the edge bins); tools/test-radial-ghz.mjs checks the profile against a fine
+  // integration. Re-anchored again from 163.740549249 when the search circle was integrated with
+  // the exact ring fraction instead of a ring-centre sum and a full-circle shortcut; an independent
+  // 1D radial integration gives 163.649 ly (difference 4e-5, previously 5.7e-4).
+  const expectedRadialLy = 163.655226709;
   const actualRadialLy = distanceMetrics?.modelRadial?.distance;
   const toleranceLy = 1e-6;
   if (Number.isFinite(actualRadialLy) && Math.abs(actualRadialLy - expectedRadialLy) <= toleranceLy) {
@@ -523,7 +529,7 @@ function runPresetMonteCarloCase(name, label) {
   const comparison = summary.intervalComparison || {};
   const warningShown = !!comparison.warning;
 
-  if (summary.boundsMode !== 'presetLocal' || summary.boundsLabel !== 'Scenario-local preset uncertainty') {
+  if (summary.boundsMode !== 'presetLocal' || summary.boundsLabel !== 'Baseline-local uncertainty') {
     fail(`${label}: expected presetLocal scenario-local uncertainty, got ${summary.boundsMode} / "${summary.boundsLabel}".`);
   }
 
@@ -630,7 +636,7 @@ if (highEndCase.summary.p500 / highEndCase.deterministic > 0.316) {
   if (
     summary.boundsMode === 'globalEnvelope' &&
     summary.boundsLabel.includes('Global exploratory envelope') &&
-    summary.uncertaintyBasisLabel.includes('not local preset uncertainty')
+    summary.uncertaintyBasisLabel.includes('not baseline-local uncertainty')
   ) {
     pass('Global envelope mode is explicitly labelled as non-local exploratory sampling.');
   } else {

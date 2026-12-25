@@ -1,0 +1,106 @@
+:root{--ink:#172e47;--copy:#292e35;--muted:#596675;--rule:#d8d8d0;--accent:#953d29;--soft:#f4efe6;--link:#185588;--ui:system-ui,-apple-system,"Segoe UI",sans-serif;--serif:Georgia,Times,serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--copy);background:#fcfbf7;font:19px/1.65 var(--serif);text-rendering:optimizeLegibility}
+a{color:var(--link);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover,summary:hover,button:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;left:8px;top:-9rem;background:white;padding:10px}
+.skip:focus{top:0}
+.page{width:min(1140px,91%);margin:auto}
+header{border-bottom:1px solid var(--rule)}
+.mast{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:68px;font:600 14px var(--ui)}
+.back,.up,nav a{text-decoration:none}
+button{color:var(--ink);font:inherit;cursor:pointer;background:transparent;border:1px solid #b9c3c6;border-radius:4px;padding:.56em .9em}
+.label,.imprint{font:650 11px/1.5 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.wrap{display:grid;grid-template-columns:224px minmax(0,800px);gap:clamp(36px,6vw,90px);padding-top:54px}
+aside{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 40px);overflow:auto;font:14px/1.35 var(--ui);padding:4px}
+aside .label{margin-bottom:20px}
+aside nav a{display:flex;gap:11px;padding:11px 6px;border-top:1px solid var(--rule);color:#43586b}
+aside a[aria-current]{font-weight:650;color:var(--accent)}
+.up{display:block;color:var(--muted);font-size:13px;margin:17px 6px}
+main{min-width:0;overflow-wrap:anywhere}
+.edition{color:var(--accent);text-wrap:balance}
+h1,h2,h3{color:var(--ink);font-weight:normal;line-height:1.13;text-wrap:balance;scroll-margin-top:24px}
+h1{font-size:clamp(56px,6.3vw,82px);margin:18px 0;letter-spacing:-.047em;line-height:1}
+.intro{text-wrap:balance;font-size:clamp(21px,2.1vw,26px);line-height:1.4;color:#40566c;max-width:660px}
+strong{color:var(--ink)}
+.hero{border-bottom:1px solid #bfc7c9;padding-bottom:8px}
+#contents{margin:18px 0;font:14px/1.5 var(--ui);color:var(--ink)}
+summary{cursor:pointer;font-weight:600;width:fit-content}
+#contents nav{columns:2;column-gap:28px;margin-top:12px}
+#contents nav div{break-inside:avoid;padding:8px 0}
+#contents a{display:block;padding:4px 0}
+#contents a:first-child{font-weight:bold;color:var(--ink)}
+h2{font-size:clamp(32px,3vw,42px);letter-spacing:-.03em;padding-top:30px;border-top:1px solid #acb6b9;margin:72px 0 26px}
+#abstract{margin-top:42px;border:0;padding:0}
+h3{font-size:clamp(24px,2.25vw,30px);letter-spacing:-.016em;margin:42px 0 20px}
+p,li{margin:0 0 1em}
+li::marker{color:var(--accent)}
+ul{list-style-type:"-  "}
+ul,ol{padding-left:1.35em}
+blockquote{margin:28px 0;border-left:3px solid var(--accent);background:var(--soft);padding:18px 24px;font-size:.95em}
+blockquote p:last-child{margin:0}
+code{font: .85em/1.5 Consolas,monospace;color:#144566}
+pre{margin:22px 0;background:#eef3f4;border-left:3px solid #91aab9;padding:18px 21px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.5;tab-size:2}
+figure{margin:28px 0;padding:24px 12px 0;color:var(--ink);font:14px/1.5 var(--ui);break-inside:avoid}
+.law{font-weight:650}
+.track{height:30px;position:relative;margin:0 0 9px;border-inline:1px solid #c9d1d2}
+.track i{display:block;position:absolute;top:50%;transform:translate(-50%,-50%)}
+.track .interval{height:12px;transform:translateY(-50%);border-inline:2px solid currentColor}
+.interval:before{content:"";position:absolute;top:5px;width:100%;border-top:2px solid currentColor}
+.median{width:12px;height:12px;border:6px solid currentColor;border-radius:50%}
+.average{width:12px;height:12px;border:2px solid var(--accent);background:#fcfbf7;print-color-adjust:exact}
+.scale{display:flex;justify-content:space-between;border-top:1px solid #87969e;padding-top:5px;font-variant-numeric:tabular-nums}
+.scale span{position:relative;width:0;display:flex;justify-content:center;white-space:nowrap}
+figcaption{margin-top:16px;color:#40566c}
+.table{overflow:auto;margin:26px 0;max-width:100%;border-block:1px solid #bec9cd}
+table{width:100%;border-collapse:collapse;font:14px/1.47 var(--ui);font-variant-numeric:tabular-nums;overflow-wrap:normal}
+th,td{text-align:left;vertical-align:top;padding:11px 10px}
+th{background:#e8eef0;color:var(--ink);font-weight:650}
+td{border-top:1px solid #dfe3e3}
+tr:nth-child(even){background:#f7f6f1}
+[align=right]{text-align:right}
+td[align=right],td code{white-space:nowrap}
+#references ~ ul{font:15px/1.58 var(--ui);list-style:none;padding-left:0}
+#references ~ ul li{padding-left:1.2em;text-indent:-1.2em}
+footer{margin:52px 0 72px;padding-top:24px;border-top:1px solid var(--rule);color:var(--muted);font:15px/1.6 var(--ui)}
+.download{font-weight:650}
+.reader-nav{display:none}
+.table.wide:before{display:block;content:"Scroll table horizontally  →";padding:6px;color:var(--muted);font:12px var(--ui)}
+@media(max-width:970px){
+  aside{display:none}.wrap{display:block;max-width:780px;padding-top:32px}.imprint{display:none}
+  .interactive .reader-nav{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#fcfbf7;border-bottom:1px solid var(--rule);z-index:2;font:600 13px var(--ui)}
+  .reader-nav a{padding:13px 0;text-decoration:none}
+  h2,h3{scroll-margin-top:60px}
+  .interactive #contents:not([open]){margin:0;display:none}
+  #contents[open]{margin:20px auto}
+}
+@media(max-width:600px){
+  body{font-size:17px;line-height:1.58}.mast{font-size:13px;min-height:58px}.page{width:90%}
+  h1{font-size:clamp(39px,11.45vw,56px)}.intro{font-size:20px}
+  #contents nav{columns:1}h2{margin-top:48px}blockquote,pre{padding:14px;font-size:16px}
+  th,td{font-size:13px;padding:9px;min-width:94px}
+  pre{white-space:normal}
+  pre code span{display:block;text-indent:-1em;padding-left:1em;margin-block:4px}
+  pre code span:empty{height:.35em}
+}
+@page{size:A4;margin:18mm 17mm;@bottom-center{content:"Earth-like Planet Calculator     /     v2.22                                      " counter(page);font:9pt Arial;color:#445b70}}
+@media print{
+  body{background:white;font:11pt/1.43 Georgia,serif;color:#111}
+  header,aside,footer,#contents,.skip,.interactive .reader-nav,.table.wide:before,.data-note{display:none}
+  .page,.wrap{display:block;width:auto;padding:0}
+  .intro{font-size:14pt}h1{font-size:38pt}
+  h2{break-before:page;border:0;margin:0 0 12pt;padding:0;font-size:22pt}
+  #abstract{break-before:auto;margin-top:20pt}
+  h3{margin:19pt 0 8pt;font-size:15pt}
+  h1,h2,h3,thead{break-after:avoid}
+  pre,blockquote,tr,li{break-inside:avoid}
+  figure{font-size:9pt;margin:12pt 0;padding:0 10pt}
+  .table{overflow:visible;margin:12pt 0}table,#references ~ ul{font-size:9pt}
+  table{overflow-wrap:anywhere}
+  td,th{padding:5pt;min-width:0;font-size:8.5pt;overflow-wrap:anywhere}
+  td[align=right],td code{white-space:normal}
+  pre{font-size:10pt;padding:8pt}
+  a{color:var(--ink)}
+  p{orphans:3;widows:3}
+}
