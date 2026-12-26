@@ -136,7 +136,11 @@ async function runProfile(runDir, profile, options) {
   return summary;
 }
 
-async function runSmoke(runDir) {
+async function runSmoke(runDir, options) {
+  // Full release checks and instrumented coverage can compete for CPU. Keep
+  // the existing defaults unless the caller provides a longer finite budget.
+  const requested = Number(options['timeout-ms']);
+  const extraBudget = Number.isSafeInteger(requested) && requested > 0 && requested <= 2147483647 ? requested : 0;
   const commands = [
     { name: 'baseline-test-all', command: 'npm', args: ['run', 'test:all'], timeoutMs: 240000 },
     { name: 'absolute-deep-audit', command: 'npm', args: ['run', 'test:absolute'], timeoutMs: 180000 }
@@ -151,7 +155,7 @@ async function runSmoke(runDir) {
       command: [spec.command, ...spec.args].join(' ')
     }, live);
     const result = await runCommand(spec.command, spec.args, {
-      timeoutMs: spec.timeoutMs,
+      timeoutMs: Math.max(spec.timeoutMs, extraBudget),
       live,
       livePrefix: spec.name,
       liveLogFile
@@ -299,7 +303,7 @@ export async function runAudit(args = parseArgs()) {
   await collectEnvironment(runDir);
   const summary = defaults.rotating
     ? await runRotating(runDir, args, defaults)
-    : await runSmoke(runDir);
+    : await runSmoke(runDir, args);
 
   const compiled = await compileReport(runDir);
   await writeJson(path.join(runDir, 'run-summary.json'), {

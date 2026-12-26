@@ -2,7 +2,7 @@
 // Unified Monte Carlo diagnostic across all named presets.
 //
 // All presets (Pessimist / Rare Earth, Consensus / Lineweaver,
-// High-End / Literature Bounds, Kepler/Gaia / Bryson) must now share the
+// High-End / Literature Bounds, Kepler/Gaia) must now share the
 // same balanced Monte Carlo sampling semantics: sampling depends only on
 // the active central / min / max values and the selected distribution,
 // never on the preset name. This file:
@@ -138,6 +138,7 @@ function loadCalculator() {
         // Use the real preset-loading entry point so it sets both central
         // values AND preset-local min/max bounds (±0.3 dex convention).
         applyPresetParameterState(preset);
+        isCHNOPSEnabled = preset.enableCHNOPS === true;
         isComplexLifeEnabled = !!preset.enableComplex;
         isXEnabled = !!preset.enableX;
         return computePlanetsAdvanced(applyAdvancedModules(getInputs()));
@@ -162,10 +163,10 @@ function loadCalculator() {
 //     value. Confirms the preset central values themselves are unchanged.
 // ============================================================================
 const expectedDeterministics = {
-  pessimist: 6.804e-6,
-  consensus: 13778.1,
-  kepler: 35363.79,
-  optimist: 30086210.7
+  pessimist: 0.00013608,
+  consensus: 137781,
+  kepler: 235758.6,
+  optimist: 60172421.4
 };
 
 const presetKeys = ['pessimist', 'consensus', 'kepler', 'optimist'];

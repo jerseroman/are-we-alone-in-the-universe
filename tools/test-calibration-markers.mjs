@@ -152,7 +152,7 @@ const expectedMainBadgeByLabel = new Map([
   ['Suitable Rotation (f_ω)', 'MS'],
   ['Favorable Tilt (f_ε)', 'MS'],
   ['Surface Water (f_H₂O)', 'MS'],
-  ['CHNOPS Elements (f_CHNOPS)', 'MS'],
+  ['Planetary Bioelement Accessibility (f_CHNOPS)', 'MS'],
   ['Complex Life (f_life)', 'MP'],
   ['Wildcard Factor (f_x)', 'MP'],
   ['Uncertainty (%)', 'MP'],
@@ -160,7 +160,7 @@ const expectedMainBadgeByLabel = new Map([
 
 function mainCardBadge(label) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const labelMatch = new RegExp(`<label>\\s*${escaped}\\s*<\\/label>`, 'i').exec(html);
+  const labelMatch = new RegExp(`<label\\b[^>]*>\\s*${escaped}\\s*<\\/label>`, 'i').exec(html);
   if (!labelMatch) return '';
 
   const cardStart = html.lastIndexOf('<div class="input-card', labelMatch.index);

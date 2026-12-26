@@ -77,8 +77,31 @@ try {
   assert.deepEqual(await snapshot(), before);
   await page.locator('#complete-model').click();
   assert.ok(await page.locator('#model-gap').isHidden());
+  const beforeReview = await snapshot();
+  const review = page.locator('#overlap-review');
+  const undoMoon = review.locator('[data-undo-overlap="OVERLAP_MOON_TILT"]');
   await page.locator('#model-insights [data-overlap-code="OVERLAP_MOON_TILT"] [data-overlap-fix="f_lunar_stability"]').click();
-  assert.equal((await snapshot()).settings.filters.f_lunar_stability, false);
+  assert.ok(await review.evaluate(dialog => dialog.matches(':modal')));
+  assert.ok(await review.locator('[data-review-code="OVERLAP_MOON_TILT"] a[href^="https://doi.org/"]').first().isVisible());
+  assert.deepEqual(await snapshot(), beforeReview, 'Opening the review must not alter the model or history.');
+  await review.locator('[data-confirm-overlap="OVERLAP_MOON_TILT"]').click();
+  assert.ok(await review.isHidden());
+  const removed = (await snapshot()).settings;
+  assert.deepEqual(removed.filters, { ...beforeReview.settings.filters, f_lunar_stability: false });
+
+  await page.locator('#overlap-review-button').click();
+  await undoMoon.click();
+  assert.ok(await review.isHidden());
+  assert.deepEqual((await snapshot()).settings.filters, beforeReview.settings.filters);
+
+  // Reload the confirmed decision from a JSON snapshot after undoing it in the live workspace.
+  await page.evaluate(json => restoreWorkspaceSettings(JSON.parse(json)), JSON.stringify(removed));
+  assert.deepEqual((await snapshot()).settings.filters, removed.filters);
+  await page.locator('#overlap-review-button').click();
+  await undoMoon.click();
+  assert.ok(await review.isHidden());
+  assert.deepEqual((await snapshot()).settings.filters, beforeReview.settings.filters);
+  process.stdout.write('PASS: cited moon-tilt review requires confirmation and remains reversible after JSON restore.\n');
   await page.locator('.workspace-nav a[href="#galaxy-annulus-selector"]').click();
   await page.waitForFunction(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();

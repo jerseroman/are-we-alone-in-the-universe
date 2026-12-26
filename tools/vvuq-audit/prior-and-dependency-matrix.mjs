@@ -49,14 +49,17 @@ function buildDependencyRows(registry) {
   const occurrenceFactors = new Set(['N_p_star', 'f_composition', 'f_orbit']);
   return registry.parameterOrder.map(key => ({
     key,
-    deterministic_product: key === 'f_complex_life' || key === 'f_x' ? 'conditional' : 'yes',
+    deterministic_product: ['f_CHNOPS', 'f_complex_life', 'f_x'].includes(key) ? 'conditional' : 'yes',
     preset_values: Object.values(registry.presets).every(preset => Object.hasOwn(preset.values || {}, key)) ? 'yes' : 'no',
-    monte_carlo_sampling: 'yes',
+    monte_carlo_sampling: key === 'f_CHNOPS' ? 'opt-in only' : 'yes',
     factorized_occurrence_term: yes(occurrenceFactors.has(key)),
     export_state: 'yes',
     ui_source_registry: 'yes',
-    independence_assumption: 'factorized as conditionally independent inside the internal model',
-    likely_overlap_group: key === 'f_H2O' || key === 'f_magnetosphere' || key === 'f_stability'
+    independence_assumption: key === 'f_CHNOPS'
+      ? 'residual planetary accessibility after other selected filters, not an independent metallicity cut'
+      : 'factorized as conditionally independent inside the internal model',
+    likely_overlap_group: key === 'f_CHNOPS' ? 'rocky selection and radial GHZ metallicity'
+      : key === 'f_H2O' || key === 'f_magnetosphere' || key === 'f_stability'
       ? 'habitability-retention overlap'
       : occurrenceFactors.has(key)
         ? 'occurrence-rate overlap'

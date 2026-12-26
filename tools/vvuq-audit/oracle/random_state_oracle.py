@@ -66,6 +66,7 @@ def compare_case(case: dict[str, Any], rel_tol: float, abs_tol: float) -> dict[s
         [key for key in parameter_order if key not in {"_occurrence_mode", "_eta_earth_bryson"}],
         bool(state.get("enable_complex", True)),
         bool(state.get("enable_x", True)),
+        bool(state.get("enable_chnops", True)),
     )
     observed = finite_number(actual.get("deterministic"))
     if observed is None:

@@ -22,10 +22,13 @@ def deterministic_product(
     parameter_order: Sequence[str],
     enable_complex: bool,
     enable_x: bool,
+    enable_chnops: bool,
 ) -> float:
     product = max(0.0, float(values.get("N_GHZ", 0.0)))
     for key in parameter_order:
         if key == "N_GHZ":
+            continue
+        if key == "f_CHNOPS" and not enable_chnops:
             continue
         if key == "f_complex_life" and not enable_complex:
             continue

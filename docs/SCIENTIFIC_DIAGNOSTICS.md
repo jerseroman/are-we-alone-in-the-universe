@@ -1,6 +1,6 @@
 # Scientific diagnostics and readiness
 
-_Included in v2.20. These diagnostics do not alter the live model._
+_Included in v2.22. These diagnostics do not alter the live model._
 
 ## Purpose and limits
 

@@ -287,8 +287,8 @@ if (harness.getAstronomyOverrideMode() === null && harness.getActiveOccurrenceMo
 }
 
 const keplerDefaultDeterministic = harness.computePlanetsAdvanced(harness.applyAdvancedModules(harness.getInputs()));
-if (almostEqual(keplerDefaultDeterministic, 35363.79, 1e-10)) {
-  pass('Kepler/Gaia default deterministic output remains approximately 35,363.79.');
+if (almostEqual(keplerDefaultDeterministic, 235758.6, 1e-10)) {
+  pass('Kepler/Gaia default deterministic output without the optional bioelement filter is 235,758.6.');
 } else {
   fail(`Kepler/Gaia default deterministic output changed: ${keplerDefaultDeterministic}.`);
 }
@@ -359,15 +359,15 @@ if (!failures) {
 writeRegistryDefaults(harness.elements);
 harness.loadPreset('optimist');
 const highEndAloneDeterministic = harness.computePlanetsAdvanced(harness.applyAdvancedModules(harness.getInputs()));
-if (almostEqual(highEndAloneDeterministic, 30086210.7, 1e-10)) {
-  pass('High-End scenario deterministic output remains approximately 30,086,210.7.');
+if (almostEqual(highEndAloneDeterministic, 60172421.4, 1e-10)) {
+  pass('High-End scenario deterministic output without the optional bioelement filter is 60,172,421.4.');
 } else {
   fail(`High-End scenario deterministic output changed: ${highEndAloneDeterministic}.`);
 }
 
 const highEndOverlayExpectations = {
-  pre: 14736103.2,
-  post: 21490150.5
+  pre: 29472206.4,
+  post: 42980301
 };
 
 for (const mode of ['pre', 'post']) {

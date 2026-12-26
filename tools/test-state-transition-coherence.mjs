@@ -306,6 +306,7 @@ function createHarness() {
   })();
 
   const context = vm.createContext({
+    OVERLAP_EVIDENCE: globalThis.OVERLAP_EVIDENCE,
     console,
     document,
     localStorage: globalLocalStorageMock,
@@ -332,11 +333,12 @@ function createHarness() {
     }
   });
 
-  vm.runInContext(coreSource, context, { filename: 'src/calculator-core.js' });
-  vm.runInContext(chartsSource, context, { filename: 'src/charts.js' });
-  vm.runInContext(shareSource, context, { filename: 'src/share.js' });
-  vm.runInContext(accessibilitySource, context, { filename: 'src/accessibility.js' });
-  vm.runInContext(appSource, context, { filename: 'src/app.js' });
+  // V8 coverage needs the real file paths even when running in a VM.
+  vm.runInContext(coreSource, context, { filename: path.join(root, 'src', 'calculator-core.js') });
+  vm.runInContext(chartsSource, context, { filename: path.join(root, 'src', 'charts.js') });
+  vm.runInContext(shareSource, context, { filename: path.join(root, 'src', 'share.js') });
+  vm.runInContext(accessibilitySource, context, { filename: path.join(root, 'src', 'accessibility.js') });
+  vm.runInContext(appSource, context, { filename: path.join(root, 'src', 'app.js') });
   vm.runInContext(
     `
       globalThis.__STATE_TEST_EXPORTS__ = {

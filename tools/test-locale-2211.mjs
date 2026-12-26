@@ -28,8 +28,8 @@ try {
       small: [fmtHuman(0),fmtHuman(0.001),fmtHuman(1/1e6)]
     }));
     assert.equal(result.language, locale);
-    assert.match(result.deterministic, /35,364/);
-    assert.equal(result.raw, 35363.79);
+    assert.match(result.deterministic, /235,759/);
+    assert.equal(result.raw, 235758.6);
     assert.deepEqual(result.labels, ['35,364','91.78','35,364','35,364','91.78']);
     assert.deepEqual(result.odds, ['1 in 1,001','1 in 1,493','1 in 3,592','1 in 12,346','1 in 999,999']);
     assert.deepEqual(result.small, ['0','0.001','1 in 1.0 million']);

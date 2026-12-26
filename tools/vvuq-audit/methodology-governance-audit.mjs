@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ensureDir, parseArgs, repoRoot, writeJson, writeText } from './lib/audit-utils.mjs';
 import { writeTraceability } from './traceability.mjs';
 
-const VERSION_SEQUENCE = ['2.13', '2.14', '2.15', '2.16', '2.17', '2.18', '2.20', '2.21', '2.21.1', '2.22'];
+const VERSION_SEQUENCE = ['2.13', '2.14', '2.15', '2.16', '2.17', '2.18', '2.22', '2.22.2'];
 
 function md(value) {
   return String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');

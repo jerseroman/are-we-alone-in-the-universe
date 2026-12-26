@@ -251,9 +251,10 @@ export function loadCalculatorHarness(extraExports = '') {
   context.window = { ...context.window, document };
   context.globalThis = context;
 
+  // Keep the V8 ranges for the production script independent of each test's exports.
+  vm.runInContext(source, context, { filename: path.join(repoRoot, 'src', 'calculator-core.js') });
   vm.runInContext(
-    `${source}
-;globalThis.__VVUQ_HARNESS_EXPORTS__ = {
+    `globalThis.__VVUQ_HARNESS_EXPORTS__ = {
   PRESETS,
   ADV,
   computePlanetsAdvanced,
@@ -277,7 +278,7 @@ export function loadCalculatorHarness(extraExports = '') {
       if (el) el.value = String(value);
     }
     isH2OEnabled = preset.enableH2O !== false;
-    isCHNOPSEnabled = preset.enableCHNOPS !== false;
+    isCHNOPSEnabled = preset.enableCHNOPS === true;
     isComplexLifeEnabled = !!preset.enableComplex;
     isXEnabled = !!preset.enableX;
   },
@@ -293,7 +294,7 @@ export function loadCalculatorHarness(extraExports = '') {
   ${extraExports}
 };`,
     context,
-    { filename: path.join(repoRoot, 'src', 'calculator-core.js') }
+    { filename: 'vvuq-test-bindings.js' }
   );
 
   return { context, document, elements, api: context.__VVUQ_HARNESS_EXPORTS__ };

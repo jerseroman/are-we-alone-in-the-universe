@@ -8,7 +8,7 @@
     gaia: Object.freeze({ id: 'gaia', label: 'Gaia DR3', inventory: 'About 1.8 billion catalogue sources' }),
     vvv: Object.freeze({ id: 'vvv', label: 'VVV / VVVX', inventory: 'More than 1.5 billion detected objects' }),
     twomass: Object.freeze({ id: 'twomass', label: '2MASS', inventory: 'About 471 million point sources' }),
-    apogee: Object.freeze({ id: 'apogee', label: 'APOGEE — Imig et al. (2025)', inventory: '203,197 red giant branch tracers' })
+    apogee: Object.freeze({ id: 'apogee', label: 'APOGEE - Imig et al. (2025)', inventory: '203,197 red giant branch tracers' })
   });
   global.GALACTIC_DATA_SOURCES = sources;
   global.GALACTIC_DATA_SOURCE_ORDER = sourceOrder;
@@ -53,7 +53,7 @@
         cell.dataset.diagnosticValue = column;
         if (Number.isFinite(value) && value >= 0) cell.dataset.value = String(value);
         cell.textContent = column === 'relativeToSelected'
-          ? Number.isFinite(value) ? `${value.toFixed(3)}×` : '—'
+          ? Number.isFinite(value) ? `${value.toFixed(3)}×` : '-'
           : Number.isFinite(value) && value >= 0 ? compactCountFormatter.format(value) : 'Unavailable';
         if (Number.isFinite(value) && value >= 0 && column !== 'relativeToSelected') {
           cell.title = `${countFormatter.format(value)} stars (B = billion, M = million)`;
@@ -92,9 +92,9 @@
     if (context) {
       const annulus = report?.annulusKpc;
       const bounds = Array.isArray(annulus) && annulus.length === 2 && annulus.every(Number.isFinite)
-        ? `${annulus[0].toFixed(1)}–${annulus[1].toFixed(1)} kpc` : 'the selected annulus';
+        ? `${annulus[0].toFixed(1)}-${annulus[1].toFixed(1)} kpc` : 'the selected annulus';
       context.textContent = report
-        ? `All comparison profiles use the same assumed ${formatCount(report.assumedTotalStars)} stars on the modelled 3–20 kpc disk, evaluated in ${bounds}. ` +
+        ? `All comparison profiles use the same assumed ${formatCount(report.assumedTotalStars)} stars on the modelled 3-20 kpc disk, evaluated in ${bounds}. ` +
           (report.activeProfileId
             ? `${labelFor(report.activeProfileId)} is applied; other rows are hypothetical alternatives.`
             : 'No compared profile is applied. These hypothetical rows do not replace the current count source.')
@@ -112,7 +112,7 @@
     const spread = document.getElementById('galaxy-diagnostics-spread');
     const range = report?.betweenModelRange;
     if (spread) spread.textContent = available && Number.isFinite(range?.min) && Number.isFinite(range?.max)
-      ? `Weighted-count spread between these profile scenarios: ≈ ${formatCount(range.min)}–${formatCount(range.max)} stars` +
+      ? `Weighted-count spread between these profile scenarios: ≈ ${formatCount(range.min)}-${formatCount(range.max)} stars` +
         (Number.isFinite(range.ratio) ? ` (largest/smallest ${range.ratio.toFixed(3)}×).` : '.') : '';
     replaceDiagnosticList('galaxy-diagnostics-included', report?.uncertaintyBudget?.included);
     replaceDiagnosticList('galaxy-diagnostics-excluded', report?.uncertaintyBudget?.excluded);
@@ -123,7 +123,7 @@
     const sensitivityValid = available && sensitivity?.status === 'valid';
     if (rangeStatus) {
       rangeStatus.textContent = sensitivityValid
-        ? `Deterministic what-if: ${formatCount(sensitivity.minTotal)}–${formatCount(sensitivity.maxTotal)} total stars on 3–20 kpc. No probability is assigned to this range; the active result and Monte Carlo inputs are unchanged.`
+        ? `Deterministic what-if: ${formatCount(sensitivity.minTotal)}-${formatCount(sensitivity.maxTotal)} total stars on 3-20 kpc. No probability is assigned to this range; the active result and Monte Carlo inputs are unchanged.`
         : !available && sensitivity?.status === 'valid'
         ? report?.reason || 'The sensitivity comparison is unavailable for the current annulus.'
         : sensitivity?.reason || (sensitivity?.status === 'invalid'
@@ -153,7 +153,7 @@
     const geometry = typeof global.getRadialDistanceGeometry === 'function'
       ? global.getRadialDistanceGeometry() : null;
     const region = geometry && Number.isFinite(geometry.innerKpc) && Number.isFinite(geometry.outerKpc)
-      ? `${geometry.innerKpc.toFixed(1)}–${geometry.outerKpc.toFixed(1)} kpc` : 'Regional bounds unavailable';
+      ? `${geometry.innerKpc.toFixed(1)}-${geometry.outerKpc.toFixed(1)} kpc` : 'Regional bounds unavailable';
     const selectedApplied = state.appliedId === selectedId;
     const activeHere = state.supported === true && selectedApplied;
     const usableCount = activeHere && typeof state.count === 'number' && Number.isFinite(state.count) && state.count >= 0;

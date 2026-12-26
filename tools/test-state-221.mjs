@@ -43,10 +43,10 @@ try {
     set('f_sun_type', .16);
     set('f_sun_type_max', .18);
     setBayesian('post');
-    near(dt(), 70727.58, 'Edited host retained');
+    near(dt(), 471517.2, 'Edited host retained');
     restoreWorkspaceSettings(snapshot());
     clearAstronomyOverride();
-    near(dt(), 70727.58, 'Edited host retained after replay and clear');
+    near(dt(), 471517.2, 'Edited host retained after replay and clear');
     near(rawNumber('f_sun_type_max'), .18, 'Host bound retained');
     setBayesian('pre');
     set('parameter-calibration-f_sun_type', 'reyle_10pc');
@@ -80,7 +80,7 @@ try {
     restoreWorkspaceSettings(unfinished);
     check(['mc-scale-min', 'adv_f_xuv', 'detection-H', 'detection-f_tx'].every(id =>
       unfinished.draftFields.includes(id) && byId(id).value === unfinished.controls[id]), 'Preserve drafts verbatim');
-    near(dt(), 35363.79, 'Independent population');
+    near(dt(), 235758.6, 'Independent population');
     check(!buildJSONExportSnapshot().population_input_error && !!getDetectionInputError(), 'Signal draft blocks signals only');
     check(mc().results.length === 32, 'Valid population sampling with unfinished secondary controls');
     const bad = structuredClone(unfinished);
@@ -98,7 +98,7 @@ try {
     const cycle = () => {
       byId('galaxy-scaling-radial').click();
       byId('galaxy-scaling-simple').click();
-      near(dt(), 141455.16, 'Preserved Galaxy X fraction');
+      near(dt(), 943034.4, 'Preserved Galaxy X fraction');
     };
     cycle();
     const galaxy = snapshot();
@@ -112,6 +112,18 @@ try {
     const presets = Object.keys(PRESETS);
     for (const from of presets) for (const to of presets) {
       loadPreset(from);
+      check(!isResearchFilterEnabled('f_CHNOPS') && !getMonteCarloSampledParameterIds().includes('f_CHNOPS'),
+        from + ': optional bioelement filter starts inactive and unsampled');
+      const base = dt();
+      byId('CHNOPS-toggle').click();
+      near(dt(), base * rawNumber('f_CHNOPS'), from + ': opt-in applies once');
+      const saved = snapshot();
+      loadPreset(to);
+      check(!isResearchFilterEnabled('f_CHNOPS'), to + ': reloading a preset resets bioelements');
+      restoreWorkspaceSettings(saved);
+      check(isResearchFilterEnabled('f_CHNOPS') && getMonteCarloSampledParameterIds().includes('f_CHNOPS'),
+        from + ': replay preserves opt-in and sampling');
+      near(dt(), base * rawNumber('f_CHNOPS'), from + ': replay applies bioelement filter once');
       byId('toggle-radialGHZ').click();
       byId('mc-radial-total').click();
       byId('mc-radial-scale').click();

@@ -47,7 +47,7 @@ try {
   await setR0('8');
   const back = await read();
   const ok =
-    start.visible && !start.settingsOn && start.galaxy === 'Milky Way (MW)' && /R0 = 8\.0 kpc/.test(start.note) && /7\.0–9\.0 kpc/.test(start.note) && !start.warning &&
+    start.visible && !start.settingsOn && start.galaxy === 'Milky Way (MW)' && /R0 = 8\.0 kpc/.test(start.note) && /7\.0-9\.0 kpc/.test(start.note) && !start.warning &&
     /R0 = 8\.0 kpc from the visible distance observer control/.test(start.caption) &&
     !moved.settingsOn && moved.galaxy === 'Milky Way (MW)' && /R0 = 9\.5 kpc/.test(moved.note) && moved.warning && /Warning: R0 lies outside at least one annulus/.test(moved.note) &&
     /R0 = 9\.5 kpc from the visible distance observer control/.test(moved.caption) && moved.distance > 5 * start.distance &&
@@ -79,7 +79,7 @@ try {
     row: document.getElementById('distance').textContent.replace(/\s+/g, ' '),
     geometry: buildResolvedModelState().radialDistanceGeometry
   }));
-  if (/observer R0 = 9\.5 kpc, annulus 7\.0–9\.0 kpc/.test(result.row) && /R0 lies outside the annulus/.test(result.row) &&
+  if (/observer R0 = 9\.5 kpc, annulus 7\.0-9\.0 kpc/.test(result.row) && /R0 lies outside the annulus/.test(result.row) &&
     result.geometry.observerKpc === 9.5 && result.geometry.observerOutsideAnnulus && !result.geometry.observerIsDefault) {
     pass('R0 = 9.5 kpc: the radial result row states R0 and the annulus with the outside warning, and the resolved model state exports radialDistanceGeometry.');
   } else {

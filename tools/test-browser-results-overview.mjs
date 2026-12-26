@@ -222,6 +222,35 @@ try {
     if (after.mcMore && after.fermiMore && after.extraEmpty) pass(`${width}px: invalidating the results hides and clears the disclosures.`);
     else fail(`${width}px: after invalidation ${JSON.stringify(after)}.`);
 
+    // The three startup filters do not exercise the SETI grid. Check the
+    // full planet scenario on either side of the wide workspace breakpoint.
+    if (width === 1280) {
+      await page.evaluate(() => loadPreset('kepler'));
+      await calculate(page);
+      for (const w of [1920, 1440, 1439, 1280, 390, 320]) {
+        await page.setViewportSize({ width:w, height:900 });
+        await page.waitForFunction(w => document.documentElement.dataset.layout ===
+          (w >= 1440 ? 'wide' : 'standard'), w);
+        const failures = await page.evaluate(() => ['mc','dt'].flatMap(mode => {
+          document.getElementById('fermi-mode-' + mode).click();
+          const box = document.getElementById('fermi-box');
+          const grid = box.querySelector('.fermi-seti-grid');
+          const cards = [...box.querySelectorAll('.fermi-seti-item')];
+          const blocks = [...box.querySelectorAll('.fermi-group, .fermi-diagnostics, .fermi-summary-block, .fermi-seti-item')];
+          const problems = [];
+          if (!box.querySelector('#fermi-more').open || !grid || cards.length !== 3 ||
+              blocks.some(el => !el.offsetHeight || el.scrollWidth > el.clientWidth + 1)) problems.push('hidden or clipped');
+          if (grid && grid.offsetWidth < box.clientWidth * .85) problems.push('SETI trapped in half of the page');
+          const tops = new Set(cards.map(el => el.offsetTop));
+          if (tops.size !== (innerWidth >= 1280 ? 1 : 3)) problems.push('wrong SETI column layout');
+          if (cards.some(el => parseFloat(getComputedStyle(el).fontSize) < 13)) problems.push('small SETI text');
+          return problems.map(problem => mode + ': ' + problem);
+        }));
+        if (failures.length) fail(w + 'px: ' + failures.join(', '));
+        else pass(w + 'px: immediately visible MC and DT interpretation; full-width SETI section and no clipped groups.');
+      }
+    }
+
     if (pageErrors.length) fail(`${width}px: page errors ${pageErrors.slice(0, 3).join(' | ')}`);
     await page.close();
   }

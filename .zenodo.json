@@ -5,7 +5,7 @@
     }
   ],
   "title": "Are We Alone in the Universe? Earth-like Planet Calculator",
-  "version": "2.22",
+  "version": "2.22.2",
   "upload_type": "software",
   "access_right": "open",
   "license": "AGPL-3.0-only",
@@ -32,7 +32,7 @@
     "nearest-neighbour distance scale",
     "Milky Way"
   ],
-  "description": "<p>Are We Alone in the Universe? Earth-like Planet Calculator is a static browser-based scientific modelling tool for examining how different astrophysical and planetary assumptions shape estimates of potentially Earth-like candidate environments in the Milky Way and the observable universe.</p><p>Version 2.22 adds an adaptive research workspace. The calculator includes optional conditional physics, disk uncertainty, explicit spatial and denominator choices, rare-event sampling, enhanced convergence and replicated sensitivity diagnostics, per-card calibrations and replayable exports.</p><p>The software is intended for exploratory modelling, sensitivity analysis, and methodological communication. Its numerical outputs are conditional scenario estimates derived from explicit assumptions, not observational measurements, empirical occurrence-rate determinations, or claims about confirmed biospheres, inhabited worlds, or technologically detectable activity.</p>",
+  "description": "<p>Are We Alone in the Universe? Earth-like Planet Calculator is a static browser-based scientific modelling tool for examining how different astrophysical and planetary assumptions shape estimates of potentially Earth-like candidate environments in the Milky Way and the observable universe.</p><p>Version 2.22.2 aligns model selection, sampling bounds, population labels and export state. Planetary bioelement accessibility is now opt-in across all four presets. The active equation highlights possible overlaps and lets readers inspect one pair at a time without changing any input. The calculator includes optional conditional physics, disk uncertainty, explicit spatial and denominator choices, rare-event sampling, enhanced convergence and replicated sensitivity diagnostics, per-card calibrations and replayable exports.</p><p>The software is intended for exploratory modelling, sensitivity analysis, and methodological communication. Its numerical outputs are conditional scenario estimates derived from explicit assumptions, not observational measurements, empirical occurrence-rate determinations, or claims about confirmed biospheres, inhabited worlds, or technologically detectable activity.</p>",
   "related_identifiers": [
     {
       "identifier": "https://github.com/jerseroman/are-we-alone-in-the-universe",

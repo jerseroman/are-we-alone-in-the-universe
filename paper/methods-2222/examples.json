@@ -1,0 +1,833 @@
+{
+  "fingerprints": {
+    "index.html": "8b4043c4d92894a23b3a2faa50220302b456e8908ac550807f0c39f79178735c",
+    "src/app.js": "de9810875229ffefc17fda7956bbc1cebaee85b015a2203df1b151c71342aaf1",
+    "src/calculator-core.js": "dd7c2440881594163040965f1e0bda636c9d2cb98e4810f6052f13437e98a7ff",
+    "src/share.js": "10501442e390be51ed0249a529f2d1e8409468992cc545edafd0bf19f4c16df5",
+    "src/styles.css": "e5b9c495628a45ba281e651d37b4fc5b41f4d14fd1efe347f7f6a8546cc70796",
+    "src/accessibility.js": "4349de33df5cc85e7eadc986c78931d4c024b1ed0ea77347af2d9514fbfeba40",
+    "src/charts.js": "8293479f0d2040312dddb314212f0f3318b85746403a4695797031f578c75ac9",
+    "src/galaxy-observations.js": "3f9f3c2326078d0396bc7a644f244a620df95683cac46c79c03019363f49b467",
+    "src/scientific-parameters.js": "de163ced5bc6a18091f9df0ec1410e7e0f8707e1ae083177697865f3698221f7",
+    "src/galactic-density-profiles.js": "9de71e25339ba1e65f957047060be35d45817a6e8e904b28fdba4dac01799282",
+    "src/apogee-imig2025-data.js": "0ee7712e7bf743c96573aee3416023d3c462ec297af58885e1c1b25b090757dc"
+  },
+  "runs": {
+    "startup": {
+      "label": "Kepler/Gaia",
+      "stage": "eligible-host-stars",
+      "terms": {
+        "N_GHZ": 10000000000,
+        "f_sun_type": 0.08,
+        "f_sun_age": 0.75
+      },
+      "basis": "modifiedPresetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 600000000,
+      "median": 602434789.3102247,
+      "mean": 714250417.1606699,
+      "q025": 202020433.06071016,
+      "q975": 1852501478.940125,
+      "medianYield": 0.003012173946551123,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 1,
+      "pExistDt": 1,
+      "signal": null
+    },
+    "rockyHz": {
+      "label": "Modified Kepler/Gaia",
+      "stage": "probable-exo-earth-candidates",
+      "terms": {
+        "N_GHZ": 10000000000,
+        "f_sun_type": 0.08,
+        "f_sun_age": 0.75,
+        "N_p_star": 1.6,
+        "f_composition": 0.25,
+        "f_orbit": 0.21
+      },
+      "basis": "modifiedPresetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 50400000,
+      "median": 49250879.00319707,
+      "mean": 62365673.262668744,
+      "q025": 14271014.89541497,
+      "q975": 182649078.24706253,
+      "medianYield": 0.0002462543950159853,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 1,
+      "pExistDt": 1,
+      "signal": {
+        "L": 30000,
+        "H": 30000,
+        "tx": 0.01,
+        "areaFraction": 0.38887158919970977,
+        "joint": 8.641590871104661e-7,
+        "expected": 0.43553617990367494,
+        "pDt": 0.3530822902047381,
+        "pAtMedian": 0.3466262443115532,
+        "pMixture": 0.37880911371677545,
+        "upper": 0.4166329093591096,
+        "nearestAnywhere": 28272.72599245324
+      }
+    },
+    "kepler": {
+      "label": "Kepler/Gaia",
+      "stage": "physical-surface-water-exo-earth-candidates",
+      "terms": {
+        "N_GHZ": 10000000000,
+        "f_sun_type": 0.08,
+        "f_sun_age": 0.75,
+        "N_p_star": 1.6,
+        "f_composition": 0.25,
+        "f_orbit": 0.21,
+        "f_stability": 0.5,
+        "f_magnetosphere": 0.5,
+        "f_lunar_stability": 0.7,
+        "f_size": 0.55,
+        "f_rotation": 0.27,
+        "f_tilt": 0.6,
+        "f_H2O": 0.3
+      },
+      "basis": "presetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 235758.6,
+      "median": 208067.72552237907,
+      "mean": 293274.19309080346,
+      "q025": 46574.44319900323,
+      "q975": 1099074.281388715,
+      "medianYield": 0.0000010403386276118954,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 1,
+      "pExistDt": 1,
+      "signal": {
+        "L": 30000,
+        "H": 30000,
+        "tx": 0.01,
+        "areaFraction": 0.38887158919970977,
+        "joint": 8.641590871104661e-7,
+        "expected": 0.0020373293655444155,
+        "pDt": 0.0020352554187492186,
+        "pAtMedian": 0.0017964206588206675,
+        "pMixture": 0.0025283097866477407,
+        "upper": 0.002531146821908402,
+        "nearestAnywhere": 33371.65695946019
+      }
+    },
+    "consensus": {
+      "label": "Consensus",
+      "stage": "physical-surface-water-exo-earth-candidates",
+      "terms": {
+        "N_GHZ": 10000000000,
+        "f_sun_type": 0.08,
+        "f_sun_age": 0.75,
+        "N_p_star": 1.5,
+        "f_composition": 0.2,
+        "f_orbit": 0.18,
+        "f_stability": 0.5,
+        "f_magnetosphere": 0.5,
+        "f_lunar_stability": 0.7,
+        "f_size": 0.5,
+        "f_rotation": 0.27,
+        "f_tilt": 0.6,
+        "f_H2O": 0.3
+      },
+      "basis": "presetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 137781,
+      "median": 121926.33022608772,
+      "mean": 173160.7868056754,
+      "q025": 26775.691369099888,
+      "q975": 659055.798636382,
+      "medianYield": 6.096316511304386e-7,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 1,
+      "pExistDt": 1,
+      "signal": {
+        "L": 30000,
+        "H": 30000,
+        "tx": 0.01,
+        "areaFraction": 0.38887158919970977,
+        "joint": 8.641590871104661e-7,
+        "expected": 0.0011906470318116713,
+        "pDt": 0.001189938492868986,
+        "pAtMedian": 0.0010530825811764105,
+        "pMixture": 0.0014942445144899362,
+        "upper": 0.0014952656491799019,
+        "nearestAnywhere": 33381.5607903547
+      }
+    },
+    "optimist": {
+      "label": "High-End / Optimist",
+      "stage": "probable-complex-life-exo-earth-worlds",
+      "terms": {
+        "N_GHZ": 40000000000,
+        "f_sun_type": 0.2,
+        "f_sun_age": 0.75,
+        "N_p_star": 2,
+        "f_composition": 0.35,
+        "f_orbit": 0.21,
+        "f_stability": 0.7,
+        "f_magnetosphere": 0.7,
+        "f_lunar_stability": 0.9,
+        "f_size": 0.65,
+        "f_rotation": 0.35,
+        "f_tilt": 0.85,
+        "f_H2O": 0.8,
+        "f_complex_life": 1
+      },
+      "basis": "presetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 60172421.400000006,
+      "median": 53339827.65837518,
+      "mean": 70073321.83325277,
+      "q025": 14680723.565839816,
+      "q975": 234121050.7240999,
+      "medianYield": 0.0002666991382918759,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 1,
+      "pExistDt": 1,
+      "signal": {
+        "L": 30000,
+        "H": 30000,
+        "tx": 0.01,
+        "areaFraction": 0.38887158919970977,
+        "joint": 8.641590871104661e-7,
+        "expected": 0.5199854474625027,
+        "pDt": 0.40547080018428544,
+        "pAtMedian": 0.36931009266217757,
+        "pMixture": 0.40470859356758426,
+        "upper": 0.454223090974681,
+        "nearestAnywhere": 27301.752187505026
+      }
+    },
+    "pessimist": {
+      "label": "Pessimist / Rare Earth",
+      "stage": "probable-complex-life-exo-earth-worlds",
+      "terms": {
+        "N_GHZ": 5000000000,
+        "f_sun_type": 0.07,
+        "f_sun_age": 0.6,
+        "N_p_star": 1,
+        "f_composition": 0.15,
+        "f_orbit": 0.1,
+        "f_stability": 0.3,
+        "f_magnetosphere": 0.2,
+        "f_lunar_stability": 0.4,
+        "f_size": 0.3,
+        "f_rotation": 0.15,
+        "f_tilt": 0.4,
+        "f_H2O": 0.1,
+        "f_complex_life": 0.000001
+      },
+      "basis": "presetLocal",
+      "seed": 218042,
+      "draws": 2000,
+      "distribution": "lognormal",
+      "engine": "standard",
+      "profile": "baseline",
+      "uncertainty": "50",
+      "correlation": "independent",
+      "deterministic": 0.00013608,
+      "median": 0.00012998022889317606,
+      "mean": 0.00021898838135654358,
+      "q025": 0.000017524776212496856,
+      "q975": 0.001006673436560122,
+      "medianYield": 6.499011444658803e-16,
+      "universeDenominator": {
+        "mode": "auto",
+        "source": "manual_total",
+        "editable": true,
+        "stars": 200000000000,
+        "label": "per star in the assumed parent population"
+      },
+      "fractionAboveOne": 0,
+      "pExistDt": 0.00013607074153676867,
+      "signal": {
+        "L": 30000,
+        "H": 30000,
+        "tx": 0.01,
+        "areaFraction": 0.38887158919970977,
+        "joint": 8.641590871104661e-7,
+        "expected": 1.1759476857399224e-12,
+        "pDt": 1.1759476857392307e-12,
+        "pAtMedian": 1.1232359594267337e-12,
+        "pMixture": 1.892407997203664e-12,
+        "upper": 1.8924079972069056e-12,
+        "nearestAnywhere": 33395.48630111207
+      }
+    }
+  },
+  "bioelementChecks": {
+    "kepler": {
+      "without": 235758.6,
+      "factor": 0.15,
+      "withCard": 35363.79,
+      "rockyWarning": true,
+      "restored": 235758.6
+    },
+    "consensus": {
+      "without": 137781,
+      "factor": 0.1,
+      "withCard": 13778.1,
+      "rockyWarning": true,
+      "restored": 137781
+    },
+    "optimist": {
+      "without": 60172421.400000006,
+      "factor": 0.5,
+      "withCard": 30086210.700000003,
+      "rockyWarning": true,
+      "restored": 60172421.400000006
+    },
+    "pessimist": {
+      "without": 0.00013608,
+      "factor": 0.05,
+      "withCard": 0.000006804000000000001,
+      "rockyWarning": true,
+      "restored": 0.00013608
+    }
+  },
+  "experiment": {
+    "scenario": "rockyHz",
+    "bounds": [
+      {
+        "id": "N_GHZ",
+        "basis": "scenario-local",
+        "central": 10000000000,
+        "low": 3333333333.333333,
+        "high": 30000000000.000004
+      },
+      {
+        "id": "f_sun_type",
+        "basis": "scenario-local",
+        "central": 0.08,
+        "low": 0.041666666666666644,
+        "high": 0.14814814814814814
+      },
+      {
+        "id": "f_sun_age",
+        "basis": "scenario-local",
+        "central": 0.75,
+        "low": 0.6896551724137931,
+        "high": 0.801980198019802
+      },
+      {
+        "id": "N_p_star",
+        "basis": "scenario-local",
+        "central": 1.6,
+        "low": 1.1851851851851851,
+        "high": 2.16
+      },
+      {
+        "id": "f_composition",
+        "basis": "scenario-local",
+        "central": 0.25,
+        "low": 0.14285714285714288,
+        "high": 0.4
+      },
+      {
+        "id": "f_orbit",
+        "basis": "scenario-local",
+        "central": 0.21,
+        "low": 0.11731843575418993,
+        "high": 0.3471074380165289
+      }
+    ],
+    "groups": [
+      {
+        "distribution": "lognormal",
+        "samples": 2000,
+        "statistics": {
+          "mean": {
+            "centre": 62097757.565834746,
+            "sd": 653086.3864132495,
+            "relativeSD": 0.010517068764050955
+          },
+          "q025": {
+            "centre": 13563231.852283308,
+            "sd": 450526.88205548056,
+            "relativeSD": 0.03321677952291558
+          },
+          "median": {
+            "centre": 49678774.25063428,
+            "sd": 544947.3389005549,
+            "relativeSD": 0.010969419981081703
+          },
+          "q975": {
+            "centre": 183134002.98240614,
+            "sd": 5989880.54822805,
+            "relativeSD": 0.032707637307548526
+          }
+        },
+        "trials": [
+          {
+            "seed": 218042,
+            "mean": 62365673.262668744,
+            "sd": 46820375.87180001,
+            "q025": 14271014.89541497,
+            "median": 49250879.00319707,
+            "q975": 182649078.24706253
+          },
+          {
+            "seed": 225961,
+            "mean": 61685256.01070644,
+            "sd": 45136771.74429109,
+            "q025": 13460813.091749217,
+            "median": 49149261.805846155,
+            "q975": 181871468.9977655
+          },
+          {
+            "seed": 233880,
+            "mean": 63013404.76900468,
+            "sd": 45169616.50089349,
+            "q025": 12952470.404296027,
+            "median": 50645107.325583905,
+            "q975": 188513620.93646467
+          },
+          {
+            "seed": 241799,
+            "mean": 61983762.35433461,
+            "sd": 45165648.4572717,
+            "q025": 13535367.853596814,
+            "median": 49624914.49467057,
+            "q975": 187064151.73608434
+          },
+          {
+            "seed": 249718,
+            "mean": 62033277.7109236,
+            "sd": 44876207.62014416,
+            "q025": 13632275.804714572,
+            "median": 49848324.88931276,
+            "q975": 182076166.89704812
+          },
+          {
+            "seed": 257637,
+            "mean": 61373175.2692728,
+            "sd": 44584343.66225915,
+            "q025": 14052476.505058335,
+            "median": 49068514.47792872,
+            "q975": 172141140.65758073
+          },
+          {
+            "seed": 265556,
+            "mean": 62986684.21812665,
+            "sd": 46105492.29388729,
+            "q025": 13577859.438772941,
+            "median": 50204001.51135856,
+            "q975": 191415594.84644976
+          },
+          {
+            "seed": 273475,
+            "mean": 61340826.93164045,
+            "sd": 43759660.01431933,
+            "q025": 13023576.824663576,
+            "median": 49639190.49717654,
+            "q975": 179340801.54079345
+          }
+        ]
+      },
+      {
+        "distribution": "lognormal",
+        "samples": 20000,
+        "statistics": {
+          "mean": {
+            "centre": 61955551.071842484,
+            "sd": 327305.4798010593,
+            "relativeSD": 0.005282908054865367
+          },
+          "q025": {
+            "centre": 13192681.945971567,
+            "sd": 263100.27263965964,
+            "relativeSD": 0.019942895138163948
+          },
+          "median": {
+            "centre": 49434319.69580726,
+            "sd": 316399.19257977005,
+            "relativeSD": 0.00640039540397691
+          },
+          "q975": {
+            "centre": 182846566.7015146,
+            "sd": 1054615.9089602216,
+            "relativeSD": 0.005767764350105709
+          }
+        },
+        "trials": [
+          {
+            "seed": 218042,
+            "mean": 61856083.342077345,
+            "sd": 45490840.5148122,
+            "q025": 13462390.55912378,
+            "median": 49279121.94975974,
+            "q975": 182275043.23303095
+          },
+          {
+            "seed": 225961,
+            "mean": 61525169.52609066,
+            "sd": 44878818.909103096,
+            "q025": 13366507.330641448,
+            "median": 49054718.22072427,
+            "q975": 181725463.2997709
+          },
+          {
+            "seed": 233880,
+            "mean": 62122078.21895475,
+            "sd": 45697858.592638,
+            "q025": 12939718.412345327,
+            "median": 49593959.25917499,
+            "q975": 185111457.27898127
+          },
+          {
+            "seed": 241799,
+            "mean": 62532871.334741384,
+            "sd": 45681396.57500807,
+            "q025": 13417191.259524714,
+            "median": 50010791.982875764,
+            "q975": 182794950.337542
+          },
+          {
+            "seed": 249718,
+            "mean": 61955935.56226311,
+            "sd": 44981648.478995405,
+            "q025": 13054603.576996155,
+            "median": 49488621.58267365,
+            "q975": 182439791.914034
+          },
+          {
+            "seed": 257637,
+            "mean": 61634591.32234739,
+            "sd": 44828420.26929881,
+            "q025": 13364183.934273751,
+            "median": 49400352.456760556,
+            "q975": 182875159.69632858
+          },
+          {
+            "seed": 265556,
+            "mean": 61802617.17110242,
+            "sd": 45506193.655293494,
+            "q025": 12725383.877273813,
+            "median": 49053214.528771,
+            "q975": 182107065.2620414
+          },
+          {
+            "seed": 273475,
+            "mean": 62215062.097162865,
+            "sd": 45666286.68775979,
+            "q025": 13211476.617593534,
+            "median": 49593777.585718125,
+            "q975": 183443602.5903879
+          }
+        ]
+      },
+      {
+        "distribution": "uniform",
+        "samples": 2000,
+        "statistics": {
+          "mean": {
+            "centre": 70129643.00421618,
+            "sd": 1026585.8821360455,
+            "relativeSD": 0.01463840165383884
+          },
+          "q025": {
+            "centre": 9405509.116385596,
+            "sd": 419175.32596499764,
+            "relativeSD": 0.044567000124931117
+          },
+          "median": {
+            "centre": 48995965.85039917,
+            "sd": 698837.0065195329,
+            "relativeSD": 0.014263154004419723
+          },
+          "q975": {
+            "centre": 254898055.01557645,
+            "sd": 7920605.3671116745,
+            "relativeSD": 0.03107362026213836
+          }
+        },
+        "trials": [
+          {
+            "seed": 218042,
+            "mean": 70312085.86990441,
+            "sd": 68727255.63427028,
+            "q025": 10163123.550417637,
+            "median": 48598284.635632515,
+            "q975": 255084712.73524156
+          },
+          {
+            "seed": 225961,
+            "mean": 69964619.03780836,
+            "sd": 66242909.69047142,
+            "q025": 9353821.931860944,
+            "median": 49199259.00277441,
+            "q975": 254408167.85399216
+          },
+          {
+            "seed": 233880,
+            "mean": 71511437.57506093,
+            "sd": 66553197.85289919,
+            "q025": 8896702.810930744,
+            "median": 50147434.43642122,
+            "q975": 259509562.7840939
+          },
+          {
+            "seed": 241799,
+            "mean": 69857250.93728311,
+            "sd": 65972426.20828178,
+            "q025": 9557623.777063668,
+            "median": 48464449.535404846,
+            "q975": 258643822.5047965
+          },
+          {
+            "seed": 249718,
+            "mean": 70151361.95208919,
+            "sd": 65254817.293006435,
+            "q025": 9569047.304051328,
+            "median": 48881476.595529035,
+            "q975": 257042265.582685
+          },
+          {
+            "seed": 257637,
+            "mean": 68579492.93314673,
+            "sd": 64050822.21325235,
+            "q025": 9604022.575709961,
+            "median": 48216540.849973634,
+            "q975": 242134014.8088087
+          },
+          {
+            "seed": 265556,
+            "mean": 71523971.19700228,
+            "sd": 67440585.26507674,
+            "q025": 9211365.715811951,
+            "median": 49893638.1140451,
+            "q975": 266969142.6172638
+          },
+          {
+            "seed": 273475,
+            "mean": 69136924.53143439,
+            "sd": 64560137.24213633,
+            "q025": 8888365.26523853,
+            "median": 48566643.63341258,
+            "q975": 245392751.23772988
+          }
+        ]
+      },
+      {
+        "distribution": "uniform",
+        "samples": 20000,
+        "statistics": {
+          "mean": {
+            "centre": 70102877.011524,
+            "sd": 470483.5558594293,
+            "relativeSD": 0.006711330203781621
+          },
+          "q025": {
+            "centre": 9181748.198082391,
+            "sd": 199848.39172561106,
+            "relativeSD": 0.02176583232454027
+          },
+          "median": {
+            "centre": 48657530.600521415,
+            "sd": 348566.35338128667,
+            "relativeSD": 0.007163667146263921
+          },
+          "q975": {
+            "centre": 255711436.38994646,
+            "sd": 2315891.4106587223,
+            "relativeSD": 0.009056659503985227
+          }
+        },
+        "trials": [
+          {
+            "seed": 218042,
+            "mean": 69850296.9223617,
+            "sd": 66516405.6343736,
+            "q025": 9394561.981847294,
+            "median": 48372226.38515198,
+            "q975": 253440612.97958615
+          },
+          {
+            "seed": 225961,
+            "mean": 69462845.15771738,
+            "sd": 65484510.08546348,
+            "q025": 9239659.385732513,
+            "median": 48194188.122531354,
+            "q975": 252867628.28780222
+          },
+          {
+            "seed": 233880,
+            "mean": 70388981.16101168,
+            "sd": 67334928.58070703,
+            "q025": 8907483.538271926,
+            "median": 48766647.12668556,
+            "q975": 259706625.70055115
+          },
+          {
+            "seed": 241799,
+            "mean": 70864563.06896152,
+            "sd": 67053958.209897645,
+            "q025": 9420845.801294241,
+            "median": 49328334.33800431,
+            "q975": 255283802.4193107
+          },
+          {
+            "seed": 249718,
+            "mean": 70080672.5745414,
+            "sd": 66058908.91654948,
+            "q025": 9101971.748034952,
+            "median": 48795220.448354766,
+            "q975": 256987539.25154275
+          },
+          {
+            "seed": 257637,
+            "mean": 69598167.96722396,
+            "sd": 65630569.02314114,
+            "q025": 9317989.812446618,
+            "median": 48570497.22003804,
+            "q975": 253787832.07697818
+          },
+          {
+            "seed": 265556,
+            "mean": 70076958.25112464,
+            "sd": 67029560.07927213,
+            "q025": 8911280.483118083,
+            "median": 48439603.53464506,
+            "q975": 256351340.3975262
+          },
+          {
+            "seed": 273475,
+            "mean": 70500530.98924981,
+            "sd": 66797837.82383286,
+            "q025": 9160192.83391351,
+            "median": 48793527.62876023,
+            "q975": 257266110.0062742
+          }
+        ]
+      }
+    ],
+    "uniformControl": {
+      "mean": 70164113.98982012,
+      "sd": 66518369.26103586,
+      "factors": [
+        {
+          "id": "N_GHZ",
+          "low": 3333333333.333333,
+          "high": 30000000000.000004,
+          "mean": 12136523021.691154,
+          "second": 202275383694852600000,
+          "relativeVariance": 0.3732653608351384,
+          "first": 0.41530254513339554,
+          "total": 0.5742283526972338
+        },
+        {
+          "id": "f_sun_type",
+          "low": 0.041666666666666644,
+          "high": 0.14814814814814814,
+          "mean": 0.08496250072115613,
+          "second": 0.008152348081234509,
+          "relativeVariance": 0.12934892097794237,
+          "first": 0.1439162100983814,
+          "total": 0.24196696521363303
+        },
+        {
+          "id": "f_sun_age",
+          "low": 0.6896551724137931,
+          "high": 0.801980198019802,
+          "mean": 0.7486006578046079,
+          "second": 0.5614575276564137,
+          "relativeVariance": 0.0018818294953375503,
+          "first": 0.0020937613315422502,
+          "total": 0.003968123495045681
+        },
+        {
+          "id": "N_p_star",
+          "low": 1.1851851851851851,
+          "high": 2.16,
+          "mean": 1.6241251206046257,
+          "second": 2.716499646166848,
+          "relativeVariance": 0.02984220327182885,
+          "first": 0.03320303535117626,
+          "total": 0.061218348231126235
+        },
+        {
+          "id": "f_composition",
+          "low": 0.14285714285714288,
+          "high": 0.4,
+          "mean": 0.25728658641487917,
+          "second": 0.07179722401486957,
+          "relativeVariance": 0.08460939747959562,
+          "first": 0.09413811674584753,
+          "total": 0.1648035824148443
+        },
+        {
+          "id": "f_orbit",
+          "low": 0.11731843575418993,
+          "high": 0.3471074380165289,
+          "mean": 0.21752373000516906,
+          "second": 0.051766002997819444,
+          "relativeVariance": 0.0940353366590958,
+          "first": 0.10462560618971264,
+          "total": 0.1815854901501337
+        }
+      ]
+    }
+  }
+}

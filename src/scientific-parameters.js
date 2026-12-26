@@ -73,7 +73,7 @@
     'Steffen et al. 2012': {
       url: 'https://doi.org/10.1093/mnras/sts090',
       status: 'verified',
-      title: 'Transit timing observations from Kepler – VII. Confirmation of 27 planets in 13 multiplanet systems via transit timing variations and orbital stability'
+      title: 'Transit timing observations from Kepler - VII. Confirmation of 27 planets in 13 multiplanet systems via transit timing variations and orbital stability'
     },
     'Tamayo et al. 2020': {
       doi: '10.1073/pnas.2001258117',
@@ -295,7 +295,7 @@
     'Sawala et al. 2025': {
       url: 'https://doi.org/10.1038/s41550-025-02563-1',
       status: 'verified',
-      title: 'No certainty of a Milky Way–Andromeda collision'
+      title: 'No certainty of a Milky Way-Andromeda collision'
     }
   };
 
@@ -462,7 +462,7 @@
       doiOrUrl: 'https://doi.org/10.1088/0004-637X/770/1/23',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Zuluaga 2013 supports magnetic shielding as a relevant habitability mechanism; the displayed 0.20–0.70 range is a model prior rather than a directly measured occurrence fraction.',
+      uncertaintyNote: 'Mechanism-supported model prior. Zuluaga 2013 supports magnetic shielding as a relevant habitability mechanism; the displayed 0.20-0.70 range is a model prior rather than a directly measured occurrence fraction.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -479,7 +479,7 @@
       doiOrUrl: 'https://doi.org/10.1016/j.icarus.2011.10.013',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Lissauer 2012 weakens the strict large-Moon requirement by showing that moonless Earth-like obliquity evolution need not be immediately catastrophic, while Laskar 1993 remains the stabilizing-moon contrast case. The displayed 0.40–0.90 range is not a measured moon-occurrence frequency.',
+      uncertaintyNote: 'Mechanism-supported model prior. Lissauer 2012 weakens the strict large-Moon requirement by showing that moonless Earth-like obliquity evolution need not be immediately catastrophic, while Laskar 1993 remains the stabilizing-moon contrast case. The displayed 0.40-0.90 range is not a measured moon-occurrence frequency.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -496,7 +496,7 @@
       doiOrUrl: 'https://doi.org/10.1088/0004-637X/801/1/41',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Literature-informed range. Rogers 2015 and Fulton 2017 anchor the rocky/non-rocky transition and radius-valley context; the displayed 0.30–0.65 is an interpretive midpoint rather than a directly quoted occurrence value.',
+      uncertaintyNote: 'Literature-informed range. Rogers 2015 and Fulton 2017 anchor the rocky/non-rocky transition and radius-valley context; the displayed 0.30-0.65 is an interpretive midpoint rather than a directly quoted occurrence value.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -513,7 +513,7 @@
       doiOrUrl: 'https://doi.org/10.1016/j.icarus.2010.11.023',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Edson 2011 and Way & Del Genio 2020 frame how rotation affects atmospheric circulation and climate regime; the displayed 0.15–0.35 range is not a directly measured occurrence rate.',
+      uncertaintyNote: 'Mechanism-supported model prior. Edson 2011 and Way & Del Genio 2020 frame how rotation affects atmospheric circulation and climate regime; the displayed 0.15-0.35 range is not a directly measured occurrence rate.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -530,7 +530,7 @@
       doiOrUrl: 'https://doi.org/10.1016/j.icarus.2011.10.013',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Lissauer 2012 makes the obliquity filter less restrictive than a simple large-Moon requirement, while Linsenmeier 2015 supports high-obliquity climate context. The displayed 0.40–0.85 range is an interpretive model prior, not a directly measured universal frequency.',
+      uncertaintyNote: 'Mechanism-supported model prior. Lissauer 2012 makes the obliquity filter less restrictive than a simple large-Moon requirement, while Linsenmeier 2015 supports high-obliquity climate context. The displayed 0.40-0.85 range is an interpretive model prior, not a directly measured universal frequency.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -547,14 +547,14 @@
       doiOrUrl: 'https://doi.org/10.1038/ngeo2372',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Tian & Ida 2015 and Mulders 2015 are closer to the intended water-availability fraction than a generic volatile-delivery mechanism, but the displayed 0.10–0.80 range remains a model prior rather than a measured frequency of stable surface oceans.',
+      uncertaintyNote: 'Mechanism-supported model prior. Tian & Ida 2015 and Mulders 2015 are closer to the intended water-availability fraction than a generic volatile-delivery mechanism, but the displayed 0.10-0.80 range remains a model prior rather than a measured frequency of stable surface oceans.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
     f_CHNOPS: {
       key: 'f_CHNOPS',
-      label: 'CHNOPS availability fraction',
-      description: 'Fraction of planets assigned sufficient availability of key biogenic elements.',
+      label: 'Planetary Bioelement Accessibility',
+      description: 'Optional fraction of selected planets with accessible CHNOPS for Earth-like biochemistry, conditional on prior filters. Do not count chemical enrichment twice.',
       central: 0.10,
       min: 0.05,
       max: 0.50,
@@ -564,7 +564,7 @@
       doiOrUrl: 'https://arxiv.org/abs/2203.10056',
       exactLocation: null,
       valueType: VALUE_TYPES.interpretiveMidpoint,
-      uncertaintyNote: 'Mechanism-supported model prior. Krijt et al. 2022 targets chemical habitability and CHNOPS supply/retention during planet formation more directly than solar-abundance tables; Hinkel et al. 2020 highlights phosphorus as a limiting uncertainty. The displayed 0.05–0.50 range remains a model prior, not a measured CHNOPS availability fraction.',
+      uncertaintyNote: 'Mechanism-supported model prior. Krijt et al. 2022 discuss CHNOPS supply and retention during planet formation. Hinkel et al. 2020 highlight uncertainties in phosphorus availability. The range 0.05 to 0.50 is an exploratory assumption, not a measured fraction of planets or a universal requirement for life.',
       isLiteratureBacked: true,
       needsCitationPrecision: true
     },
@@ -627,6 +627,7 @@
         f_complex_life: 0.000001,
         f_x: 1
       }),
+      enableCHNOPS: false,
       enableComplex: true,
       enableX: false
     },
@@ -652,6 +653,7 @@
         f_complex_life: 0.01,
         f_x: 1
       }),
+      enableCHNOPS: false,
       enableComplex: false,
       enableX: false
     },
@@ -677,13 +679,14 @@
         f_complex_life: 1.0,
         f_x: 1
       }),
+      enableCHNOPS: false,
       enableComplex: true,
       enableX: false
     },
     kepler: {
       label: 'Kepler/Gaia',
       source: 'Bryson et al. 2021',
-      description: 'Kepler DR25 plus Gaia-era occurrence-rate update; split into factors is a model approximation and N_GHZ remains the balanced Lineweaver-informed GHZ prior. Model-versus-literature consistency check, not a validation: the preset product N_p × f_rocky × f_HZ × f_size gives about 0.046 planets per star, below the Bryson et al. (2021) conservative HZ estimates of 0.37–0.60 for 0.5–1.5 R⊕ planets and 4800–6300 K stars. These endpoints reflect two completeness extrapolations, not a confidence interval. The selected hosts, radii and HZ boundaries need not match. The calculator uses the individually selected factors, rather than substituting the combined η⊕ estimate.',
+      description: 'Kepler DR25 plus Gaia-era occurrence-rate update; split into factors is a model approximation and N_GHZ remains the balanced Lineweaver-informed GHZ prior. Model-versus-literature consistency check, not a validation: the preset product N_p × f_rocky × f_HZ × f_size gives about 0.046 planets per star, below the Bryson et al. (2021) conservative HZ estimates of 0.37-0.60 for 0.5-1.5 R⊕ planets and 4800-6300 K stars. These endpoints reflect two completeness extrapolations, not a confidence interval. The selected hosts, radii and HZ boundaries need not match. The calculator uses the individually selected factors, rather than substituting the combined η⊕ estimate.',
       values: Object.freeze({
         N_GHZ: 10000000000,
         f_sun_type: 0.08,
@@ -702,6 +705,7 @@
         f_complex_life: 0.01,
         f_x: 1
       }),
+      enableCHNOPS: false,
       enableComplex: false,
       enableX: false
     }
@@ -764,7 +768,7 @@
       sourceKeys: ['Bryson et al. 2021', 'Kopparapu et al. 2013'],
       population: 'Planets in the assumed circumstellar habitable zone',
       denominator: 'Planets remaining before the HZ cut',
-      sourceLocation: 'Bryson abstract: 0.5–1.5 R⊕, 4800–6300 K, planets per star; Kopparapu HZ boundaries. Neither is this conditional fraction.'
+      sourceLocation: 'Bryson abstract: 0.5-1.5 R⊕, 4800-6300 K, planets per star; Kopparapu HZ boundaries. Neither is this conditional fraction.'
     },
     f_stability: {
       sourceKeys: ['Lissauer et al. 2011', 'Steffen et al. 2012', 'Tamayo et al. 2020'],
@@ -854,7 +858,7 @@
 
   const SCIENTIFIC_PARAMETER_REGISTRY = Object.freeze({
     version: '1.0.0',
-    calculatorVersion: '2.22',
+    calculatorVersion: '2.22.2',
     parameterOrder: SCIENTIFIC_PARAMETER_ORDER,
     parameters: SCIENTIFIC_PARAMETERS,
     presets: SCIENTIFIC_PRESETS,
@@ -867,28 +871,106 @@
   // denominator of the cited sample, not the broader denominator of the user scenario.
   global.PARAMETER_SOURCE_OPTIONS = Object.freeze({
     f_sun_type: Object.freeze({
-      id: 'reyle_10pc', label: 'Reylé 2021 · G / A–M', value: 18 / (4 + 8 + 18 + 38 + 249),
+      id: 'reyle_10pc', label: 'Reylé 2021 - G / A-M', value: 18 / (4 + 8 + 18 + 38 + 249),
       source: 'Reylé et al. 2021',
-      note: 'Table 3: 18 G entries among 317 classified A–M entries within 10 parsecs, excluding the Sun. Derived local ratio, not a Galactic measurement.'
+      note: 'Table 3: 18 G entries among 317 classified A-M entries within 10 parsecs, excluding the Sun. Derived local ratio, not a Galactic measurement.'
     }),
     f_sun_age: Object.freeze({
-      id: 'lineweaver_age', label: 'Lineweaver 2004 · age', value: 0.75,
+      id: 'lineweaver_age', label: 'Lineweaver 2004 - age', value: 0.75,
       source: 'Lineweaver et al. 2004',
       note: 'Model GHZ stars older than the Sun. Transfer to your host sample is an assumption; do not apply a second age cut.'
     }),
     N_p_star: Object.freeze({
-      id: 'cassan_lensing', label: 'Cassan 2012 · microlensing', value: 1.6,
+      id: 'cassan_lensing', label: 'Cassan 2012 - microlensing', value: 1.6,
       source: 'Cassan et al. 2012',
-      note: 'Central rate over 0.5–10 au and 5 Earth to 10 Jupiter masses. Not a rocky or habitable-zone rate.'
+      note: 'Central rate over 0.5-10 au and 5 Earth to 10 Jupiter masses. Not a rocky or habitable-zone rate.'
     })
   });
 
+  // Evidence for shared processes, not coefficients for a numerical correction.
+  // Keys match the overlap diagnostics in calculator-core.js.
+  const OVERLAP_EVIDENCE = Object.freeze({
+    OVERLAP_MOON_TILT: {
+      mechanism: 'Axial tilt stability',
+      note: 'In simulations of a moonless Earth, tilt variations depend on spin rate and direction. The simulations do not measure how often a large moon and a suitable tilt occur together.',
+      sources: [{ label: 'Lissauer et al. (2012)', doi: '10.1016/j.icarus.2011.10.013' }]
+    },
+    OVERLAP_HOST_LOCK_ROTATION: {
+      mechanism: 'Tidal spin evolution',
+      note: 'Tidal models predict locking for some habitable-zone orbits, depending on initial spin and dissipation. They do not tell us what fraction of locked planets fail the rotation suitability test.',
+      sources: [{ label: 'Barnes (2017)', doi: '10.1007/s10569-017-9783-7' }]
+    },
+    OVERLAP_HOST_ACTIVITY_XUV: {
+      mechanism: 'Stellar high-energy emission',
+      note: 'Stellar evolution models link XUV exposure to host mass and spin history. They do not give a common survival fraction for the two activity filters.',
+      sources: [{ label: 'Johnstone et al. (2021)', doi: '10.1051/0004-6361/202038407' }]
+    },
+    OVERLAP_RADIAL_GHZ_RADIATION: {
+      mechanism: 'Supernova exposure',
+      note: 'Galactic models include supernova hazards, while gamma-ray burst risk also varies with location and epoch. The combined radiation filter does not isolate the risk remaining after the supernova cut.',
+      sources: [
+        { label: 'Lineweaver et al. (2004)', doi: '10.1126/science.1092322' },
+        { label: 'Spinelli et al. (2021)', doi: '10.1051/0004-6361/202039507' }
+      ]
+    },
+    OVERLAP_ROCKY_CHNOPS: {
+      mechanism: 'Planetary element partitioning',
+      note: 'Core formation models show that oxidation conditions affect how much phosphorus and nitrogen remain in a rocky mantle. This does not quantify surface access to all six elements.',
+      sources: [{ label: 'Walton et al. (2026)', doi: '10.1038/s41550-026-02775-z' }]
+    },
+    OVERLAP_RADIAL_GHZ_CHNOPS: {
+      mechanism: 'Stellar chemical enrichment',
+      note: 'Galactic models use metallicity to screen for planet formation. Stellar phosphorus measurements do not tell us how many planets passing that screen have accessible nutrients at the surface.',
+      sources: [
+        { label: 'Lineweaver et al. (2004)', doi: '10.1126/science.1092322' },
+        { label: 'Hinkel et al. (2020)', doi: '10.3847/2041-8213/abb3cb' }
+      ]
+    },
+    OVERLAP_ATMOSPHERE_MAGNETOSPHERE: {
+      mechanism: 'Magnetic effects on ion escape',
+      note: 'Escape models show that a magnetic field can inhibit some escape paths but open others. There is no single protection factor for all planets.',
+      sources: [{ label: 'Gunell et al. (2018)', doi: '10.1051/0004-6361/201832934' }]
+    },
+    OVERLAP_ATMOSPHERE_WATER: {
+      mechanism: 'Water loss through atmospheric escape',
+      note: 'Models of planets around young M dwarfs link water loss to photolysis and hydrogen escape. Those conditions do not set a joint retention fraction for all hosts.',
+      sources: [{ label: 'Luger & Barnes (2015)', doi: '10.1089/ast.2014.1231' }]
+    },
+    OVERLAP_ATMOSPHERE_XUV: {
+      mechanism: 'XUV-driven ion escape',
+      note: 'High XUV irradiation can enhance atmospheric ion escape in models. Escape rates are not joint probabilities of passing both filters.',
+      sources: [{ label: 'Airapetian et al. (2017)', doi: '10.3847/2041-8213/836/1/L3' }]
+    },
+    OVERLAP_XUV_MAGNETOSPHERE: {
+      mechanism: 'Stellar pressure on the magnetosphere',
+      note: 'Field maps of active M dwarfs imply that stellar magnetic pressure can compress planetary magnetospheres. This does not measure shielding from XUV photons or a common rejection rate.',
+      sources: [{ label: 'Vidotto et al. (2013)', doi: '10.1051/0004-6361/201321504' }]
+    },
+    OVERLAP_BINARY_STABILITY: {
+      mechanism: 'Orbital perturbations by a companion',
+      note: 'Simulations of binary systems find stability limits that vary with mass ratio and eccentricity. A shared rejection fraction would require the orbital distribution of the selected systems.',
+      sources: [{ label: 'Holman & Wiegert (1999)', doi: '10.1086/300695' }]
+    },
+    OVERLAP_ROCKY_SIZE: {
+      mechanism: 'Radius and bulk composition',
+      note: 'Most planets near 1.6 Earth radii in the short-period sample were too light to be purely rocky. That result does not give a joint fraction for temperate planets.',
+      sources: [{ label: 'Rogers (2015)', doi: '10.1088/0004-637X/801/1/41' }]
+    }
+  });
+  for (const entry of Object.values(OVERLAP_EVIDENCE)) {
+    entry.sources.forEach(Object.freeze);
+    Object.freeze(entry.sources);
+    Object.freeze(entry);
+  }
+
+  global.OVERLAP_EVIDENCE = OVERLAP_EVIDENCE;
   global.SCIENTIFIC_PARAMETER_REGISTRY = SCIENTIFIC_PARAMETER_REGISTRY;
   global.SCIENTIFIC_PARAMETERS = SCIENTIFIC_PARAMETERS;
   global.SOURCE_LINKS = SOURCE_LINKS;
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
+      OVERLAP_EVIDENCE,
       SCIENTIFIC_PARAMETER_REGISTRY,
       SCIENTIFIC_PARAMETERS,
       SCIENTIFIC_PARAMETER_ORDER,

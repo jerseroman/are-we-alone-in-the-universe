@@ -26,14 +26,15 @@ try {
     const has = code => getFactorOverlapFindings().some(item => item.code === code);
     test(count() === 600000000, 'Three original starting cards');
     loadPreset('kepler');
-    test(close(count(), 35363.79) && has('OVERLAP_MOON_TILT'), 'Unchanged original full model');
+    const keplerCount = 235758.6;
+    test(close(count(), keplerCount) && has('OVERLAP_MOON_TILT'), 'Full Kepler/Gaia scenario');
     setBayesian('pre');
     test(byId('parameter-calibration-f_composition').value === 'overlay', 'Overlay is not the preset calibration');
     choose('f_composition', 'scenario');
-    test(astronomyOverrideMode === null && close(count(), 35363.79), 'Scenario calibration cancels overlay');
+    test(astronomyOverrideMode === null && close(count(), keplerCount), 'Scenario calibration cancels overlay');
     byId('conditional-atmosphere').click();
     byId('conditional-tilt').click();
-    const expected = 35363.79 * (0.55 / 0.5) * (0.61 / (0.7 * 0.6));
+    const expected = keplerCount * (0.55 / 0.5) * (0.61 / (0.7 * 0.6));
     test(close(count(), expected), 'Branch-weighted terms');
     byId('toggle-atmRet').click();
     setMoonTiltDependencePercent(90);
@@ -69,12 +70,12 @@ try {
     test(edited.selection_id === 'custom' && !edited.source_keys.length &&
       edited.origin_source_keys.includes('Reylé et al. 2021'), 'Remove scientific attribution after manual edit');
     loadPreset('kepler');
-    test(close(count(), 35363.79) && getConditionalStatus('tilt') === 'off', 'Preset resets branch state');
+    test(close(count(), keplerCount) && getConditionalStatus('tilt') === 'off', 'Preset resets branch state');
     const bad = structuredClone(settings);
     bad.controls.f_sun_type = '0.99';
     let rejected = false;
     try { restoreWorkspaceSettings(bad); } catch { rejected = true; }
-    test(rejected && close(count(), 35363.79), 'Reject false attribution before mutation');
+    test(rejected && close(count(), keplerCount), 'Reject false attribution before mutation');
     restoreWorkspaceSettings(settings);
     test(close(count(), saved) && serializeParameterCalibrations().f_sun_type.selection_id === 'reyle_10pc', 'Calibration replay');
     choose('N_p_star', 'lower');

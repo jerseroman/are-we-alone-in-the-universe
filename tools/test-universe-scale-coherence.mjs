@@ -101,6 +101,7 @@ function loadCalculator() {
       runMonteCarloSimulation,
       computeUniverseScaleFromYield,
       getBoundIntervalWarnings,
+      getMonteCarloBoundsBlockingErrors,
       getConfigurationWarnings,
       deterministicCount() {
         return computePlanetsAdvanced(applyAdvancedModules(getInputs()));
@@ -121,6 +122,7 @@ function loadCalculator() {
           const el = document.getElementById(key);
           if (el) el.value = String(value);
         }
+        isCHNOPSEnabled = preset.enableCHNOPS === true;
         isComplexLifeEnabled = !!preset.enableComplex;
         isXEnabled = !!preset.enableX;
         return computePlanetsAdvanced(applyAdvancedModules(getInputs()));
@@ -212,7 +214,7 @@ if (scale5e10.scale.min < scale5e9.scale.min * 10) {
   api.setValue('N_GHZ', 5e10);
   api.setValue('N_GHZ_min', 5e9);
   api.setValue('N_GHZ_max', 4e10);
-  api.runMonteCarloSimulation({
+  const invalid = api.runMonteCarloSimulation({
     samples: 100,
     seed: 1234,
     distribution: 'normal',
@@ -222,13 +224,14 @@ if (scale5e10.scale.min < scale5e9.scale.min * 10) {
 
   const boundWarnings = api.getBoundIntervalWarnings();
   const configurationWarnings = api.getConfigurationWarnings();
-  const hasFieldWarning = boundWarnings.some(w => w.id === 'N_GHZ' && /sampler expands the interval/i.test(w.shortText));
-  const hasConfigurationWarning = configurationWarnings.some(w => w.label === 'Monte Carlo interval expanded');
-
-  if (hasFieldWarning && hasConfigurationWarning) {
-    pass('Out-of-range central N_GHZ produces a visible Monte Carlo interval expansion warning.');
+  const invalidCount = api.getMonteCarloBoundsBlockingErrors().some(e => e.id === 'N_GHZ' && e.kind === 'central-outside');
+  const blocked = configurationWarnings.some(w => w.label === 'Monte Carlo blocked');
+  api.setValue('N_GHZ_max', 6e10);
+  const repaired = api.runMonteCarloSimulation({ samples: 100, seed: 1234, distribution: 'normal', engine: 'standard', correlation: 'independent' });
+  if (invalid === null && !boundWarnings.length && invalidCount && blocked && repaired?.n === 100) {
+    pass('Out-of-range N_GHZ blocks sampling without expanding bounds; correcting the range restores it.');
   } else {
-    fail('Out-of-range central N_GHZ did not produce the required interval expansion warning.');
+    fail('Expected a blocked out-of-range N_GHZ, a configuration warning and successful recovery.');
   }
 }
 

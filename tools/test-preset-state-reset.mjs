@@ -287,7 +287,7 @@ function createHarness() {
         },
         dirtyOptionalStates() {
           isH2OEnabled = false;
-          isCHNOPSEnabled = false;
+          isCHNOPSEnabled = true;
           isComplexLifeEnabled = true;
           isXEnabled = true;
         },

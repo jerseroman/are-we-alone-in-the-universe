@@ -20,6 +20,7 @@ function deterministicFromPreset(preset) {
   let product = Number(values.N_GHZ || 0);
   for (const id of SCIENTIFIC_PARAMETER_ORDER) {
     if (id === 'N_GHZ') continue;
+    if (id === 'f_CHNOPS' && preset.enableCHNOPS !== true) continue;
     if (id === 'f_complex_life' && !preset.enableComplex) continue;
     if (id === 'f_x' && !preset.enableX) continue;
     const raw = Number(values[id]);
@@ -53,7 +54,9 @@ export async function writeOracleSnapshot(outDir) {
     values: { ...preset.values },
     enable_complex: !!preset.enableComplex,
     enable_x: !!preset.enableX,
-    deterministic_candidate_estimate: deterministicFromPreset(preset)
+    enable_chnops: preset.enableCHNOPS === true,
+    deterministic_candidate_estimate: deterministicFromPreset(preset),
+    bioelement_opt_in_estimate: deterministicFromPreset({ ...preset, enableCHNOPS: true })
   }));
 
   const snapshot = {

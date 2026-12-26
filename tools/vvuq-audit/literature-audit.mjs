@@ -144,7 +144,7 @@ const PARAMETER_EVIDENCE = Object.freeze({
     directPresetValues: Object.freeze([]),
     calibrationClass: 'MS',
     directNumericQuote: false,
-    valueClaim: 'CHNOPS values are mechanism-supported chemical-habitability priors.'
+    valueClaim: 'Opt-in planetary bioelement accessibility values are scenario assumptions, not measured frequencies or an additional stellar abundance cut.'
   },
   f_complex_life: {
     id: 'LIT-F-COMPLEX-LIFE',

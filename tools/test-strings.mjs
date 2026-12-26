@@ -118,10 +118,8 @@ function scanFiles() {
     path.join(root, 'RELEASE_NOTES_v2.15.md'),
     path.join(root, 'RELEASE_NOTES_v2.17.md'),
     path.join(root, 'RELEASE_NOTES_v2.18.md'),
-    path.join(root, 'RELEASE_NOTES_v2.20.md'),
-    path.join(root, 'RELEASE_NOTES_v2.21.md'),
-    path.join(root, 'RELEASE_NOTES_v2.21.1.md'),
-    path.join(root, 'RELEASE_NOTES_v2.22.md')
+    path.join(root, 'RELEASE_NOTES_v2.22.md'),
+    path.join(root, 'RELEASE_NOTES_v2.22.2.md')
   ];
 
   files.push(...walk(path.join(root, 'src'), file => file.endsWith('.js')));
@@ -711,7 +709,7 @@ const requiredSourceFragments = [
   },
   {
     label: 'observable-universe star-count range',
-    value: '10<sup>22</sup>–10<sup>24</sup> stars'
+    value: '10<sup>22</sup> to 10<sup>24</sup> stars'
   },
   {
     label: 'ESA universe star-count source',

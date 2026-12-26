@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from oracle_formulas import (
+    clamp01,
     deterministic_product,
     mean_wait_years,
     median_wait_years,
@@ -28,6 +29,8 @@ def compare(snapshot: dict) -> dict:
             parameter_order,
             bool(preset.get("enable_complex")),
             bool(preset.get("enable_x")),
+            # Legacy snapshots predating 2.22.2 included the bioelement term.
+            bool(preset.get("enable_chnops", True)),
         )
         actual = float(preset["deterministic_candidate_estimate"])
         ok = rel_close(actual, expected)
@@ -38,6 +41,18 @@ def compare(snapshot: dict) -> dict:
             "actual": actual,
             "rel_error": 0.0 if expected == actual else abs(actual - expected) / max(abs(expected), 1.0),
         })
+
+        if "bioelement_opt_in_estimate" in preset:
+            # A matched comparison tests both reset and reactivation using the
+            # stored value. A missing flag must not silently pass as opt-in.
+            opt_in = expected * clamp01(float(preset["values"]["f_CHNOPS"]))
+            observed = float(preset["bioelement_opt_in_estimate"])
+            checks.append({
+                "name": f"bioelement_opt_in:{preset['key']}",
+                "status": "PASS" if preset.get("enable_chnops") is False and rel_close(observed, opt_in) else "FAIL",
+                "expected": opt_in,
+                "actual": observed,
+            })
 
     for case in snapshot.get("seti_cases", []):
         lam = seti_lambda(

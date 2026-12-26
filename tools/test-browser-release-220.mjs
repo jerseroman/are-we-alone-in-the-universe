@@ -9,7 +9,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.route(/^https?:/, route => route.abort());
   await page.goto(new URL('../index.html#astronomic-filter-grid', import.meta.url).href);
-  assert.match(await page.title(), /2\.22$/);
+  assert.match(await page.title(), /2\.22\.2$/);
   const run = async () => {
     await page.locator('#calculateBtn').click();
     await page.waitForFunction(() => simulationCompleted && distanceCalculated && !fullCalculationInProgress);
@@ -23,12 +23,12 @@ try {
   const before = await hist();
   assert.equal(await page.evaluate(() => deterministicPlanets), 600000000);
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#calibrationCsvBtn').click()]);
-  assert.equal(download.suggestedFilename(), 'exoearth-calibrations-v2.22.csv');
+  assert.equal(download.suggestedFilename(), 'exoearth-calibrations-v2.22.2.csv');
   const chunks = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const csv = Buffer.concat(chunks).toString('utf8').trim().split(/\r?\n/);
   assert.equal(csv.length, 17);
-  assert.match(csv[1], /"2\.22","N_GHZ","true","active","10000000000"/);
+  assert.match(csv[1], /"2\.22\.2","N_GHZ","true","active","10000000000"/);
   assert.equal(csv.filter(row => row.includes('"true"')).length, 3);
   process.stdout.write('PASS: all 16 calibration rows, current values, selection flags and version.\n');
 

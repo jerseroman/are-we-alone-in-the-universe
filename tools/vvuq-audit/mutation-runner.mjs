@@ -16,7 +16,7 @@ const MUTATIONS = [
   {
     id: 'probability-inversion',
     file: 'src/calculator-core.js',
-    find: '1 - Math.exp(-Math.max(0, count))',
+    find: '-Math.expm1(-Math.max(0, count))',
     replace: 'Math.exp(-Math.max(0, count))',
     tests: [['npm', ['run', 'test:numerics']]]
   },
@@ -93,8 +93,8 @@ const MUTATIONS = [
   {
     id: 'temporal-overlap-floor',
     file: 'src/calculator-core.js',
-    find: 'const temporalTerm = Math.max(1e-30, detection.p_temporal_pct / 100);',
-    replace: 'const temporalTerm = Math.max(1, detection.p_temporal_pct / 100);',
+    find: 'const temporalTerm = Math.max(1e-30, effectiveTiming);',
+    replace: 'const temporalTerm = Math.max(1, effectiveTiming);',
     tests: [['npm', ['run', 'test:absolute']]]
   },
   {

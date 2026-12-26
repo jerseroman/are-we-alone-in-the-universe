@@ -1,6 +1,6 @@
 # Parameter Registry
 
-_Revised for v2.20._
+_Revised for v2.22._
 
 The calculator keeps an auditable scientific parameter registry in `src/scientific-parameters.js`. The registry records the central value, min/max bounds, source metadata, and value semantics for the core parameters used by the base calculator.
 

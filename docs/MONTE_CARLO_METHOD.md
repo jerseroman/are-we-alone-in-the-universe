@@ -32,7 +32,7 @@ The implementation follows the same broad uncertainty-propagation framing used b
 The calculator supports three distribution modes:
 
 - `lognormal`: adaptive mode. Probability-like parameters use a bounded logit-normal transform, while positive count-like parameters use a bounded log-normal transform.
-- `normal`: parameters use bounded normal sampling around the central value.
+- `normal`: standard Monte Carlo, LHS and Sobol use the same truncated normal quantile. The center is expressed relative to the interval and the pre-truncation standard deviation is half the interval width times the uncertainty fraction. There is no absolute spread floor or fallback point mass at the center.
 - `uniform`: uniform over the visible interval in custom/global mode. Local bands use a symmetric interval around the central value in logit or log space when available, otherwise in linear space.
 
 For positive count-like parameters in adaptive log-normal mode, the implementation uses a small spread floor equal to 10% of the central value when the configured interval would otherwise imply a narrower standard deviation. Bounded normal mode does not apply that 10% central-value floor; it uses the configured interval spread directly. Therefore switching between `lognormal` and `normal` changes both distribution shape and, for very narrow positive intervals, the effective spread. This is a model-internal uncertainty setting, not an empirical confidence interval.
@@ -50,6 +50,10 @@ All modes respect the configured ranges. Probability-like values are constrained
 Unedited named presets carry an explicit scenario state. Their default Monte Carlo basis is `presetLocal`, meaning q50/median is expected to remain close to the deterministic preset result because each sampled parameter distribution is centered on the selected preset central value.
 
 When a preset is modified, both auto mode and an explicit `presetLocal` request resolve to `modifiedPresetLocal` if the origin is known: edited fields use their visible bounds, while unaffected preset fields keep local bands. Without a usable origin the fallback is `customInput`. The run records the effective basis separately from the request.
+
+Inputs without a preset reference, including all eleven sampled advanced factors, use the displayed bounds in Auto. They are never assigned an implicit preset band. The ordinary and programmatic MC paths and Sobol check these same bounds. Equal endpoints matching the center specify a fixed input.
+
+The Tornado display ranks the sampled controls (including any heuristic shifts), not derived terms such as a conditional mixture. It uses Pearson correlations of base-10 logarithms and omits constant or non-positive series. The reported mode is an approximate histogram statistic on the original linear scale of N regardless of display axis. For n draws it uses max(20, 3 × ceil(1 + log₂(n))) equal-width bins across the sample range and the center of the first most-populated bin. A constant sample has a single bin containing 100% of the mass, and its mode is exactly that constant. A log-axis histogram may peak elsewhere.
 
 ## Uncertainty Profiles
 
@@ -146,7 +150,7 @@ This interval describes the spread of outcomes under the selected model assumpti
 
 ## Exceedance Probability Curve
 
-_In v2.20: the chart draws the empirical step function described here instead of a smoothed line through 60 thresholds._
+_In v2.22: the chart draws the empirical step function described here instead of a smoothed line through 60 thresholds._
 
 The second Monte Carlo chart shows, for each threshold `t`, the share of samples whose output is at least `t`:
 

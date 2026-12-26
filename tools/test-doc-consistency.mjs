@@ -99,7 +99,7 @@ const paramDoc = read('docs/PARAMETER_REGISTRY.md');
   const onWide = evaluate(4, 13, true), onNarrow = evaluate(7, 9, true);
   const offWide = evaluate(4, 13, false), offNarrow = evaluate(7, 9, false);
   const [wide, narrow, onA, onB] = [offWide, offNarrow, onWide, onNarrow].map(r => Math.round(r.distance));
-  if (Math.abs(offWide.N - 35363.79) < 1e-6 && onA === onB &&
+  if (Math.abs(offWide.N - 235758.6) < 1e-6 && onA === onB &&
       distanceDoc.includes(`about ${wide} to ${narrow} light-years for the full preset`) &&
       distanceDoc.includes(`about ${onA} light-years in both cases`)) {
     pass(`Full Kepler/Gaia projected examples: ${wide} to ${narrow} ly (fixed); ${onA} and ${onB} ly (radial).`);

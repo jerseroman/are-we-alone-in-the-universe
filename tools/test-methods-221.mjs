@@ -31,7 +31,7 @@ try {
     }
   });
   const planets = await scope();
-  assert.match(planets.occurrence, /0.5–10 au/);
+  assert.match(planets.occurrence, /0.5-10 au/);
   assert.match(planets.hz, /conditional/);
   assert.match(planets.signals, /telescope/);
   assert.match(planets.life, /speculative/);
@@ -45,7 +45,7 @@ try {
   assert.match(replaced.hosts, /G\/K\/M/);
   assert.ok(!replaced.chance && !replaced.signals);
   assert.deepEqual(errors, []);
-  process.stdout.write('PASS: v2.22 population scope, interpretation and both export formats.\n');
+  process.stdout.write('PASS: v2.22.2 population scope, interpretation and both export formats.\n');
 } finally {
   await browser.close();
 }

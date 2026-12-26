@@ -428,14 +428,17 @@ async function runBrowserVisualAudit(outDir, options = {}) {
           if (message.type() === 'error') consoleErrors.push(message.text());
         });
         await page.goto(url, { waitUntil: 'load' });
-        const resultText = await page.locator('#deterministicResult').innerText({ timeout: 10000 }).catch(() => '');
+        // Results are not rendered before Calculate. Startup selects only the stellar filters.
+        await page.locator('#calculateBtn').click();
+        await page.waitForFunction(() => document.querySelector('#deterministicResult .bold-number'));
+        const resultText = await page.locator('#deterministicResult').innerText();
         const screenshot = path.join(screenshotsDir, `${browserName}-${viewport.name}.png`);
         await page.screenshot({ path: screenshot, fullPage: true });
         rows.push({
           browser: browserName,
           viewport: viewport.name,
           screenshot: path.relative(outDir, screenshot).replace(/\\/g, '/'),
-          result_text_present: /modelled Earth-like/i.test(resultText),
+          result_text_present: /600,000,000\s+eligible host stars/i.test(resultText),
           console_errors: consoleErrors
         });
         await page.close();

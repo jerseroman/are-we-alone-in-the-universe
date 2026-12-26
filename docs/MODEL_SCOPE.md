@@ -1,6 +1,6 @@
 # Model Scope
 
-_Revised for v2.20._
+_Revised for v2.22._
 
 Are We Alone in the Universe? Earth-like Planet Calculator is a browser-based probabilistic modelling calculator.
 
@@ -36,7 +36,7 @@ For `a = 0.70` and `b = 0.60`, blank gives `q_0 = 0.42`; 50% gives `q_50 = 0.51`
 
 ## Detection Filter Applicability
 
-_Included in v2.20._
+_Included in v2.22._
 
 The assumptions, derivation, units, numerical checks and finite-distance interpretation are detailed in [DETECTION_SIGNAL_MODEL.md](DETECTION_SIGNAL_MODEL.md).
 

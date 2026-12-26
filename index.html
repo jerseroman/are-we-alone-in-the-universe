@@ -17,13 +17,13 @@
   <meta name="twitter:image" content="https://www.arewealoneintheuniverse.com/assets/images/Banner.jpg">
   <link rel="icon" type="image/webp" href="assets/images/site-logo.webp">
   <title>
-   Are We Alone in the Universe? Earth-like Planet Calculator   / Version 2.22
+   Are We Alone in the Universe? Earth-like Planet Calculator   / Version 2.22.2
   </title>
   <script async crossorigin="anonymous" id="MathJax-script" integrity="sha384-Wuix6BuhrWbjDBs24bXrjf4ZQ5aFeFWBuKkFekO2t8xFU0iNaLQfp2K6/1Nxveei" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
   <script defer crossorigin="anonymous" integrity="sha384-VzkrKzZ91/plZ4HYGoiYkmzTHxxDK2ezfxfzA5Sg/EhhKf9MY0SkYZ0pBd4yG1CF" src="https://cdn.jsdelivr.net/npm/apexcharts@5.12.0/dist/apexcharts.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&amp;family=Nunito:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
   <link crossorigin="anonymous" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" integrity="sha384-DyZ88mC6Up2uqS4h/KRgHuoeGwBcD4Ng9SiP4dIRy0EXTlnuz47vAwmeGwVChigm" rel="stylesheet"/>
-  <link href="src/styles.css?v=site-v2.22-20261225" rel="stylesheet">
+  <link href="src/styles.css?v=site-v2.22.2-20261226" rel="stylesheet">
  </head>
  <body>
 <noscript>
@@ -36,7 +36,7 @@
     <div class="header-eyebrow">
      Cosmic Earth Analog Calculator
      <span class="version-badge">
-      v2.22
+      v2.22.2
      </span>
     </div>
     <div class="header-inner">
@@ -62,7 +62,7 @@
      </div>
     </div>
     <div class="top-link-row" aria-label="Project links">
-     <a class="top-link-btn paper" href="paper/methods-222/Paper-v2.22.html" rel="noopener noreferrer" target="_blank">Read paper <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+     <a class="top-link-btn paper" href="paper/methods-2222/Paper-v2.22.2.html" rel="noopener noreferrer" target="_blank">Read paper <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
      <a class="top-link-btn report" href="https://github.com/jerseroman/are-we-alone-in-the-universe/issues/new" rel="noopener noreferrer" target="_blank">Report problem <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
      <a class="top-link-btn github" href="https://github.com/jerseroman/are-we-alone-in-the-universe" rel="noopener noreferrer" target="_blank">GitHub <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
      <a class="top-link-btn perplexity" href="https://www.perplexity.ai/?q=Analyze%20https%3A%2F%2Fwww.arewealoneintheuniverse.com%2F%20and%20explain%20how%20the%20Earth-like%20Planet%20Estimator%20works%2C%20what%20assumptions%20drive%20its%20estimates." rel="noopener noreferrer" target="_blank">Ask Perplexity <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
@@ -95,6 +95,17 @@
      </button>
     </div>
     <div id="equation-latex" aria-live="polite"></div>
+    <div id="overlap-review-bar" hidden>
+     <div id="overlap-pager" role="group" aria-label="Possible overlaps" hidden>
+      <button type="button" id="overlap-prev" aria-label="Previous pair">‹</button>
+      <span id="overlap-position"></span>
+      <button type="button" id="overlap-next" aria-label="Next pair">›</button>
+      <button type="button" id="overlap-clear" hidden>Hide arrow</button>
+     </div>
+     <span class="overlap-caption" aria-live="polite" aria-atomic="true"><strong id="overlap-review-summary"></strong> <span id="overlap-review-source"></span></span>
+     <button id="overlap-review-button" type="button" aria-haspopup="dialog" aria-controls="overlap-review">Review &amp; sources</button>
+     <div id="overlap-receipt" hidden></div>
+    </div>
     <div id="simulation-notice" role="status"></div>
     <div class="equation-state-note" id="equation-state-note" aria-live="polite">
      The equation is generated only from the filters selected by the user.
@@ -131,6 +142,14 @@
     <progress id="simulation-progress" aria-label="Completed iterations" value="0" max="1"></progress>
     <div id="simulation-iteration-count"></div>
     <button id="cancelMonteCarloBtn" class="btn btn-run-all" type="button" autofocus>Cancel simulation</button>
+   </dialog>
+   <dialog id="overlap-review" aria-labelledby="overlap-review-title" aria-describedby="overlap-review-intro">
+    <header>
+     <h2 id="overlap-review-title">Filter connections</h2>
+     <button id="overlap-review-close" class="btn" type="button" autofocus>Close</button>
+    </header>
+    <p id="overlap-review-intro">The studies explain why filters may be related. They do not measure an overlap percentage for these settings. Each comparison changes one assumption at a time. Do not add the percentages.</p>
+    <div id="overlap-review-list"></div>
    </dialog>
    <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-explanation">
     <form method="dialog">
@@ -174,7 +193,7 @@
       </p>
 
       <p>
-        For illustrative universe-scale comparisons, this calculator adopts a stellar-count range of 10²²–10²⁴, consistent with broad educational estimates from ESA and NASA. This is an order-of-magnitude scaling range, not a measured census or statistical confidence interval. <a href="#intro-ref-1" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[1]</a><a href="#intro-ref-2" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[2]</a> Earlier public estimates, such as the 2003 estimate reported by ABC Science, give historical context rather than a current calibration. <a href="#intro-ref-3" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[3]</a> Population estimates depend on the number and properties of galaxies, faint stars, stellar mass distributions, and observational selection. <a href="#intro-ref-4" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[4]</a><a href="#intro-ref-5" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[5]</a> Applying a Milky Way per-star yield across this range does not model differences in galaxy populations, cosmic epoch, metallicity or stellar mass distributions.
+        For illustrative universe-scale comparisons, this calculator adopts a stellar-count range of 10²²-10²⁴, consistent with broad educational estimates from ESA and NASA. This is an order-of-magnitude scaling range, not a measured census or statistical confidence interval. <a href="#intro-ref-1" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[1]</a><a href="#intro-ref-2" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[2]</a> Earlier public estimates, such as the 2003 estimate reported by ABC Science, give historical context rather than a current calibration. <a href="#intro-ref-3" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[3]</a> Population estimates depend on the number and properties of galaxies, faint stars, stellar mass distributions, and observational selection. <a href="#intro-ref-4" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[4]</a><a href="#intro-ref-5" class="citation" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">[5]</a> Applying a Milky Way per-star yield across this range does not model differences in galaxy populations, cosmic epoch, metallicity or stellar mass distributions.
       </p>
 
       <p>
@@ -208,23 +227,23 @@
           <li id="intro-ref-2">NASA. <a href="https://science.nasa.gov/universe/stars/" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Star Basics.”</a> NASA Science.</li>
           <li id="intro-ref-3">Beale, B. 2003. <a href="https://www.abc.net.au/science/articles/2003/07/25/910295.htm" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Number of visible stars put at 70 sextillion.”</a> ABC Science, reporting the Simon Driver / IAU 2003 estimate.</li>
           <li id="intro-ref-4">Conselice, C. J., Wilkinson, A., Duncan, K., &amp; Mortlock, A. 2016. <a href="https://arxiv.org/abs/1607.03909" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Evolution of Galaxy Number Density at z &lt; 8 and its Implications.”</a> The Astrophysical Journal / arXiv:1607.03909.</li>
-          <li id="intro-ref-5">van Dokkum, P. G., &amp; Conroy, C. 2010. <a href="https://ui.adsabs.harvard.edu/abs/2010Natur.468..940V/abstract" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“A substantial population of low-mass stars in luminous elliptical galaxies.”</a> Nature, 468, 940–942.</li>
+          <li id="intro-ref-5">van Dokkum, P. G., &amp; Conroy, C. 2010. <a href="https://ui.adsabs.harvard.edu/abs/2010Natur.468..940V/abstract" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“A substantial population of low-mass stars in luminous elliptical galaxies.”</a> Nature, 468, 940-942.</li>
           <li id="intro-ref-6">Matteucci, F. 2012. <a href="https://link.springer.com/book/10.1007/978-3-642-22491-1" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">Chemical Evolution of Galaxies.</a> Springer.</li>
-          <li id="intro-ref-7">Lineweaver, C. H. 2001. <a href="https://arxiv.org/abs/astro-ph/0012399" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“An Estimate of the Age Distribution of Terrestrial Planets in the Universe: Quantifying Metallicity as a Selection Effect.”</a> Icarus, 151, 307–313.</li>
-          <li id="intro-ref-8">Lineweaver, C. H., Fenner, Y., &amp; Gibson, B. K. 2004. <a href="https://arxiv.org/abs/astro-ph/0401024" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way.”</a> Science, 303, 59–62.</li>
-          <li id="intro-ref-9">Kasting, J. F., Whitmire, D. P., &amp; Reynolds, R. T. 1993. <a href="https://vpl.uw.edu/publication/habitable-zones-around-main-sequence-stars-icarus-1993/" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Habitable Zones around Main Sequence Stars.”</a> Icarus, 101, 108–128.</li>
+          <li id="intro-ref-7">Lineweaver, C. H. 2001. <a href="https://arxiv.org/abs/astro-ph/0012399" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“An Estimate of the Age Distribution of Terrestrial Planets in the Universe: Quantifying Metallicity as a Selection Effect.”</a> Icarus, 151, 307-313.</li>
+          <li id="intro-ref-8">Lineweaver, C. H., Fenner, Y., &amp; Gibson, B. K. 2004. <a href="https://arxiv.org/abs/astro-ph/0401024" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way.”</a> Science, 303, 59-62.</li>
+          <li id="intro-ref-9">Kasting, J. F., Whitmire, D. P., &amp; Reynolds, R. T. 1993. <a href="https://vpl.uw.edu/publication/habitable-zones-around-main-sequence-stars-icarus-1993/" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Habitable Zones around Main Sequence Stars.”</a> Icarus, 101, 108-128.</li>
           <li id="intro-ref-10">Kopparapu, R. K., Ramirez, R., Kasting, J. F., et al. 2013. <a href="https://arxiv.org/abs/1301.6674" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Habitable Zones Around Main-Sequence Stars: New Estimates.”</a> The Astrophysical Journal, 765, 131.</li>
           <li id="intro-ref-11">Kopparapu, R. K., Ramirez, R. M., SchottelKotte, J., et al. 2014. <a href="https://arxiv.org/abs/1404.5292" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Habitable Zones Around Main-Sequence Stars: Dependence on Planetary Mass.”</a> The Astrophysical Journal Letters, 787, L29.</li>
           <li id="intro-ref-12">Rogers, L. A. 2015. <a href="https://arxiv.org/abs/1407.4457" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Most 1.6 Earth-radius Planets are Not Rocky.”</a> The Astrophysical Journal, 801, 41.</li>
           <li id="intro-ref-13">Bryson, S., Kunimoto, M., Kopparapu, R. K., et al. 2021. <a href="https://arxiv.org/abs/2010.14812" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Occurrence of Rocky Habitable-zone Planets around Solar-like Stars from Kepler Data.”</a> The Astronomical Journal, 161, 36.</li>
-          <li id="intro-ref-14">Drake, F. D. 1965. <a href="https://ui.adsabs.harvard.edu/abs/1965cae..book..323D/abstract" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Radio Search for Intelligent Extraterrestrial Life.”</a> In Current Aspects of Exobiology, ed. G. Mamikunian &amp; M. H. Briggs, Pergamon Press, pp. 323–345.</li>
-          <li id="intro-ref-15">Tarter, J. 2001. <a href="https://www.annualreviews.org/content/journals/10.1146/annurev.astro.39.1.511" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Search for Extraterrestrial Intelligence (SETI).”</a> Annual Review of Astronomy and Astrophysics, 39, 511–548.</li>
+          <li id="intro-ref-14">Drake, F. D. 1965. <a href="https://ui.adsabs.harvard.edu/abs/1965cae..book..323D/abstract" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Radio Search for Intelligent Extraterrestrial Life.”</a> In Current Aspects of Exobiology, ed. G. Mamikunian &amp; M. H. Briggs, Pergamon Press, pp. 323-345.</li>
+          <li id="intro-ref-15">Tarter, J. 2001. <a href="https://www.annualreviews.org/content/journals/10.1146/annurev.astro.39.1.511" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Search for Extraterrestrial Intelligence (SETI).”</a> Annual Review of Astronomy and Astrophysics, 39, 511-548.</li>
           <li id="intro-ref-16">Ćirković, M. M. 2018. <a href="https://global.oup.com/academic/product/the-great-silence-9780199646302" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">The Great Silence: Science and Philosophy of Fermi’s Paradox.</a> Oxford University Press.</li>
           <li id="intro-ref-17">Sandberg, A., Drexler, E., &amp; Ord, T. 2018. <a href="https://arxiv.org/abs/1806.02404" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Dissolving the Fermi Paradox.”</a> arXiv:1806.02404.</li>
-          <li id="intro-ref-18">Balbi, A. 2018. <a href="https://arxiv.org/abs/1708.07433" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Impact of the Temporal Distribution of Communicating Civilizations on Their Detectability.”</a> Astrobiology, 18, 54–58.</li>
-          <li id="intro-ref-19">Chandrasekhar, S. 1943. <a href="https://link.aps.org/doi/10.1103/RevModPhys.15.1" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Stochastic Problems in Physics and Astronomy.”</a> Reviews of Modern Physics, 15, 1–89.</li>
+          <li id="intro-ref-18">Balbi, A. 2018. <a href="https://arxiv.org/abs/1708.07433" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Impact of the Temporal Distribution of Communicating Civilizations on Their Detectability.”</a> Astrobiology, 18, 54-58.</li>
+          <li id="intro-ref-19">Chandrasekhar, S. 1943. <a href="https://link.aps.org/doi/10.1103/RevModPhys.15.1" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Stochastic Problems in Physics and Astronomy.”</a> Reviews of Modern Physics, 15, 1-89.</li>
           <li id="intro-ref-20">Campante, T. L., Barclay, T., Swift, J. J., et al. 2015. <a href="https://arxiv.org/abs/1501.06227" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“An ancient extrasolar system with five sub-Earth-size planets.”</a> The Astrophysical Journal, 799, 170. DOI: 10.1088/0004-637X/799/2/170.</li>
-          <li id="intro-ref-21">Price, D. C., Enriquez, J. E., Brzycki, B., et al. 2020. <a href="https://arxiv.org/abs/1906.07750" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Breakthrough Listen Search for Intelligent Life: Observations of 1327 Nearby Stars over 1.10–3.45 GHz.”</a> The Astronomical Journal, 159, 86. DOI: 10.3847/1538-3881/ab65f1.</li>
+          <li id="intro-ref-21">Price, D. C., Enriquez, J. E., Brzycki, B., et al. 2020. <a href="https://arxiv.org/abs/1906.07750" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“The Breakthrough Listen Search for Intelligent Life: Observations of 1327 Nearby Stars over 1.10-3.45 GHz.”</a> The Astronomical Journal, 159, 86. DOI: 10.3847/1538-3881/ab65f1.</li>
           <li id="intro-ref-22">Grimaldi, C., Marcy, G. W., Tellis, N. K., &amp; Drake, F. 2018. <a href="https://arxiv.org/abs/1802.09399" target="_blank" rel="noopener noreferrer" style="color:#5b5c5c; text-decoration:none; border-bottom:none;">“Area Coverage of Expanding E.T. Signals in the Galaxy: SETI and Drake's N.”</a> Publications of the Astronomical Society of the Pacific, 130, 054101. DOI: 10.1088/1538-3873/aaac6a.</li>
         </ol>
       </section>
@@ -261,7 +280,7 @@
     </div>
     <div class="collapsible-body">
       <p>
-        Replacement modules identify the base terms they supply or neutralize; diagnostic modules do not add a multiplier. Selecting a supported Gaia, 2MASS or APOGEE profile changes the assumed spatial density shape, using a separately assumed total on the modelled 3–20 kpc disk. Those profiles describe different tracer or mass populations, so their transfer to all modelled living stars remains an assumption. Catalogue inventories are not used as the total number of Galactic stars. VVV/VVVX currently provides an observational overview, not an applied whole-disk count model. The <a href="#galaxy-model-diagnostics">Model comparison &amp; scientific limits</a> panel separates these assumptions from sampled uncertainty; none of these controls makes the full chain a Bayesian posterior.
+        Replacement modules identify the base terms they supply or neutralize; diagnostic modules do not add a multiplier. Selecting a supported Gaia, 2MASS or APOGEE profile changes the assumed spatial density shape, using a separately assumed total on the modelled 3-20 kpc disk. Those profiles describe different tracer or mass populations, so their transfer to all modelled living stars remains an assumption. Catalogue inventories are not used as the total number of Galactic stars. VVV/VVVX currently provides an observational overview, not an applied whole-disk count model. The <a href="#galaxy-model-diagnostics">Model comparison &amp; scientific limits</a> panel separates these assumptions from sampled uncertainty; none of these controls makes the full chain a Bayesian posterior.
       </p>
     </div>
     <button class="read-more-btn" onclick="toggleSection(this)">
@@ -278,7 +297,7 @@
     </div>
     <div class="collapsible-body">
       <p>
-        By default the radial star-count normalization and geometry, fitted density-profile parameters, and fixed host-channel and spin settings remain fixed. Research options can vary the disk total and, for the reference exponential disk, the scale length. With adaptive sampling, the optional split-log scenario for Complex Life models the two sides of a positive probability range separately. Profile-fit and tracer-to-population conversion uncertainty are not propagated. A missing sampling interval can leave a control fixed; inconsistent bounds of an actually sampled input must be corrected before Monte Carlo can run. Excluded base inputs are neutral unless an enabled module supplies a replacement. An optional heuristic input-correlation transform is a modelling assumption, not a measured covariance matrix or a general correction for overlapping filters. The optional endpoint comparison evaluates the all-lower and all-upper endpoint scenarios for the sampled controls; it does not bound the model, is separate from the empirical q2.5–q97.5 interval and does not cover every source of scientific uncertainty.
+        By default the radial star-count normalization and geometry, fitted density-profile parameters, and fixed host-channel and spin settings remain fixed. Research options can vary the disk total and, for the reference exponential disk, the scale length. With adaptive sampling, the optional split-log scenario for Complex Life models the two sides of a positive probability range separately. Profile-fit and tracer-to-population conversion uncertainty are not propagated. A missing sampling interval can leave a control fixed; inconsistent bounds of an actually sampled input must be corrected before Monte Carlo can run. Excluded base inputs are neutral unless an enabled module supplies a replacement. An optional heuristic input-correlation transform is a modelling assumption, not a measured covariance matrix or a general correction for overlapping filters. The optional endpoint comparison evaluates the all-lower and all-upper endpoint scenarios for the sampled controls; it does not bound the model, is separate from the empirical q2.5-q97.5 interval and does not cover every source of scientific uncertainty.
       </p>
     </div>
     <button class="read-more-btn" onclick="toggleSection(this)">
@@ -295,7 +314,7 @@
     </div>
     <div class="collapsible-body">
       <p>
-        The main panel uses the current Monte Carlo q50 and transformed q2.5–q97.5 count bounds when available, otherwise the deterministic estimate. These ranges do not include every uncertainty in the spatial model. Below one expected object, the interface suppresses the headline distance and shows the Poisson probability of at least one object; at positive sparse counts this is a presentation choice, not a mathematical impossibility of defining the conditional mean. A per-star yield has no Galactic distance or Galactic existence probability until an absolute population normalization is supplied. External-galaxy mode uses the Earth-to-galaxy reference distance rather than an internal nearest-object estimate. The Fermi context can be viewed using either the Monte Carlo or deterministic result.
+        The main panel uses the current Monte Carlo q50 and transformed q2.5-q97.5 count bounds when available, otherwise the deterministic estimate. These ranges do not include every uncertainty in the spatial model. Below one expected object, the interface suppresses the headline distance and shows the Poisson probability of at least one object; at positive sparse counts this is a presentation choice, not a mathematical impossibility of defining the conditional mean. A per-star yield has no Galactic distance or Galactic existence probability until an absolute population normalization is supplied. External-galaxy mode uses the Earth-to-galaxy reference distance rather than an internal nearest-object estimate. The Fermi context can be viewed using either the Monte Carlo or deterministic result.
       </p>
     </div>
     <button class="read-more-btn" onclick="toggleSection(this)">
@@ -307,7 +326,7 @@
   <div class="collapsible-section">
     <div class="collapsible-preview">
       <p>
-        The calculator reports the deterministic point estimate, Monte Carlo q50 median, arithmetic mean, and empirical 95% sampled model interval based on q2.5–q97.5. The interval reflects only the configured sampled inputs; it is not an observational confidence interval, a calibrated Bayesian posterior, or a measure of all model uncertainty. Result names and units follow the active stage. Where applicable, the output includes configuration alerts, conditional distance estimates, sparse-count existence probabilities and catalogue reference comparisons for context.
+        The calculator reports the deterministic point estimate, Monte Carlo q50 median, arithmetic mean, and empirical 95% sampled model interval based on q2.5-q97.5. The interval reflects only the configured sampled inputs; it is not an observational confidence interval, a calibrated Bayesian posterior, or a measure of all model uncertainty. Result names and units follow the active stage. Where applicable, the output includes configuration alerts, conditional distance estimates, sparse-count existence probabilities and catalogue reference comparisons for context.
       </p>
     </div>
     <div class="collapsible-body">
@@ -330,7 +349,7 @@
   <details class="scenario-disclosure" id="scenario-controls">
     <summary class="scenario-disclosure-summary">
       <span class="scenario-disclosure-title">Scenario presets &amp; occurrence model</span>
-      <span class="scenario-disclosure-hint" id="scenario-active-summary">Active: Kepler/Gaia values · 3 selected cards · factorized occurrence. Open to switch presets or occurrence overlays.</span>
+      <span class="scenario-disclosure-hint" id="scenario-active-summary">Active: Kepler/Gaia values - 3 selected cards - factorized occurrence. Open to switch presets or occurrence overlays.</span>
     </summary>
   <div class="preset-hub">
     <div class="preset-section">
@@ -373,7 +392,7 @@
       </div>
 
       <div class="preset-description" id="preset-description">
-        <strong>Kepler/Gaia.</strong> <em>Kepler/Gaia is the reference baseline for the astronomical part of the chain, with literature-informed occurrence priors. The split into individually selectable factors is a model approximation. Model-versus-literature consistency check, not a validation: the preset product N_p × f_rocky × f_HZ × f_size gives about 0.046 planets per star, below the Bryson et al. (2021) conservative HZ estimates of 0.37–0.60 for 0.5–1.5 R⊕ planets and 4800–6300 K stars. These endpoints reflect two completeness extrapolations, not a confidence interval. The selected hosts, radii and HZ boundaries need not match. The calculator uses the selected factors rather than substituting that combined occurrence estimate. It should not be read as a complete prediction of life.</em>
+        <strong>Kepler/Gaia.</strong> <em>Kepler/Gaia is the reference baseline for the astronomical part of the chain, with literature-informed occurrence priors. The split into individually selectable factors is a model approximation. Model-versus-literature consistency check, not a validation: the preset product N_p × f_rocky × f_HZ × f_size gives about 0.046 planets per star, below the Bryson et al. (2021) conservative HZ estimates of 0.37-0.60 for 0.5-1.5 R⊕ planets and 4800-6300 K stars. These endpoints reflect two completeness extrapolations, not a confidence interval. The selected hosts, radii and HZ boundaries need not match. The calculator uses the selected factors rather than substituting that combined occurrence estimate. It should not be read as a complete prediction of life.</em>
       </div>
     </div>
 
@@ -692,7 +711,7 @@
             <strong>Orbital stability (f_stab)</strong><br>
             Fraction of systems with long-term stable, non-disruptive orbital architectures compatible with sustained climate stability.<br>
             <span class="lit">
-              Long-term orbital stability is a necessary dynamical condition, but the displayed 0.30–0.70 interval is a simplified mechanism-supported model range, not a measured universal occurrence fraction.<br>
+              Long-term orbital stability is a necessary dynamical condition, but the displayed 0.30-0.70 interval is a simplified mechanism-supported model range, not a measured universal occurrence fraction.<br>
               Lissauer et al. 2011, Steffen et al. 2012, and Tamayo et al. 2020 are used as dynamical stability context, not direct calibration.
             </span>
           </span>
@@ -733,7 +752,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Magnetic field (f_B)</strong><br>
-            Planetary magnetic fields can contribute to atmospheric shielding and long-term habitability. The cited literature supports the mechanism, but the displayed 0.20–0.70 range is a model prior rather than a directly measured occurrence fraction.<br>
+            Planetary magnetic fields can contribute to atmospheric shielding and long-term habitability. The cited literature supports the mechanism, but the displayed 0.20-0.70 range is a model prior rather than a directly measured occurrence fraction.<br>
             <span class="lit">
               Zuluaga et al. 2013   / Driscoll &amp; Bercovici 2014
             </span>
@@ -770,7 +789,7 @@
         </label>
         <small id="conditional-atmosphere-status" role="status"></small>
       </details>
-      <div class="input-note overlap-note" style="font-size:9.5px;color:var(--text-dim);font-style:italic;">
+      <div class="input-note overlap-note">
         Related radiation and space-weather modules may stack with this factor; the multiplication is a modelling choice rather than proof of independent probabilities.
       </div>
       <div class="lit-range source-links">
@@ -789,7 +808,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Lunar stabilizer (f_moon)</strong><br>
-            Lissauer et al. 2012 weakens the strict large-Moon requirement by showing that moonless Earth-like obliquity evolution need not be immediately catastrophic. The displayed 0.40–0.90 range is an exploratory model prior, not a measured occurrence rate for lunar stabilizers.<br>
+            Lissauer et al. 2012 weakens the strict large-Moon requirement by showing that moonless Earth-like obliquity evolution need not be immediately catastrophic. The displayed 0.40-0.90 range is an exploratory model prior, not a measured occurrence rate for lunar stabilizers.<br>
             <span class="lit">
               Lissauer et al. 2012   / Laskar et al. 1993 (stabilizing-moon contrast)
             </span>
@@ -830,7 +849,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Suitable size (f_size)</strong><br>
-            Rogers 2015 and Fulton 2017 support the rocky/non-rocky transition and radius-valley context. The displayed 0.30–0.65 range is a literature-informed model range for this calculator, not a directly quoted occurrence value.<br>
+            Rogers 2015 and Fulton 2017 support the rocky/non-rocky transition and radius-valley context. The displayed 0.30-0.65 range is a literature-informed model range for this calculator, not a directly quoted occurrence value.<br>
             <span class="lit">
               Rogers 2015   / Fulton et al. 2017
             </span>
@@ -871,7 +890,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Suitable rotation (f_ω)</strong><br>
-            Rotation affects atmospheric circulation, climate regime and possibly dynamo behavior. The cited climate studies treat rotation as relevant but find that slowly rotating planets can remain habitable (Way &amp; Del Genio 2020), so they support a less restrictive filter than the displayed 0.15–0.35 range. That range is an exploratory model prior, not a directly measured occurrence fraction.<br>
+            Rotation affects atmospheric circulation, climate regime and possibly dynamo behavior. The cited climate studies treat rotation as relevant but find that slowly rotating planets can remain habitable (Way &amp; Del Genio 2020), so they support a less restrictive filter than the displayed 0.15-0.35 range. That range is an exploratory model prior, not a directly measured occurrence fraction.<br>
             <span class="lit">
               Edson et al. 2011   / Way &amp; Del Genio 2020
             </span>
@@ -912,7 +931,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Favorable axial tilt (f_ε)</strong><br>
-            Lissauer et al. 2012 and high-obliquity climate work support a less restrictive axial-tilt filter than the previous Moon-dependent framing. The displayed 0.40–0.85 range is an interpretive model prior, not a directly measured universal frequency.<br>
+            Lissauer et al. 2012 and high-obliquity climate work support a less restrictive axial-tilt filter than the previous Moon-dependent framing. The displayed 0.40-0.85 range is an interpretive model prior, not a directly measured universal frequency.<br>
             <span class="lit">
               Lissauer et al. 2012   / Linsenmeier et al. 2015
             </span>
@@ -970,7 +989,7 @@
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
             <strong>Surface water (f_H₂O)</strong><br>
-            Water-content and snow-line models are closer to this filter than a generic volatile-delivery source. Both cited studies model planets around M dwarfs and other low-mass stars, not the Sun-like hosts of the base model. The displayed 0.10–0.80 range is an exploratory model prior rather than a measured frequency of planets with stable surface oceans.<br>
+            Water-content and snow-line models are closer to this filter than a generic volatile-delivery source. Both cited studies model planets around M dwarfs and other low-mass stars, not the Sun-like hosts of the base model. The displayed 0.10-0.80 range is an exploratory model prior rather than a measured frequency of planets with stable surface oceans.<br>
             <span class="lit">
               Tian &amp; Ida 2015   / Mulders et al. 2015
             </span>
@@ -995,7 +1014,7 @@
         </div>
       </div>
       <div class="input-note">Surface liquid water filter.</div>
-      <div class="input-note overlap-note" style="font-size:9.5px;color:var(--text-dim);font-style:italic;">
+      <div class="input-note overlap-note">
         Surface-water availability depends partly on atmospheric retention and volatile delivery. If those advanced modules are enabled separately, the model may apply multiple related constraints.
       </div>
       <div class="lit-range source-links">
@@ -1009,7 +1028,7 @@
     
     <div class="input-card physical" id="card-f_CHNOPS">
       <div class="toggle-row">
-        <span class="toggle-box enabled" id="CHNOPS-toggle"></span>
+        <span class="toggle-box" id="CHNOPS-toggle"></span>
         <span class="toggle-label-text">Include in calculation</span>
       </div>
 
@@ -1018,8 +1037,8 @@
         <div class="tooltip">
           <img src="assets/images/info-icon.webp" alt="Info">
           <span class="tooltiptext">
-            <strong>CHNOPS elements (f_CHNOPS)</strong><br>
-            Chemical-habitability literature better matches planetary CHNOPS supply and retention than solar abundance tables. The displayed 0.05–0.50 range represents uncertain planetary accessibility and is an exploratory model prior, not a directly measured CHNOPS availability fraction.<br>
+            <strong>Planetary Bioelement Accessibility (f_CHNOPS)</strong><br>
+            For Earth-like chemistry, what fraction of the remaining planets have accessible carbon, hydrogen, nitrogen, oxygen, phosphorus and sulfur? Consider delivery, retention and chemical form at the surface, not stellar abundance or rocky formation again. The range 0.05 to 0.50 is an exploratory model prior, not a measured fraction or a universal requirement for life.<br>
             <span class="lit">
               Krijt et al. 2022   / Hinkel et al. 2020
             </span>
@@ -1030,7 +1049,7 @@
         </a>
       </div>
 
-      <label>CHNOPS Elements (f_CHNOPS)</label>
+      <label for="f_CHNOPS">Planetary Bioelement Accessibility (f_CHNOPS)</label>
       <div class="param-inputs">
         <div class="param-mean-row">
           <input id="f_CHNOPS" max="1" min="0" step="0.01" type="number" value="0.15">
@@ -1043,7 +1062,9 @@
           <input id="f_CHNOPS_max" max="1" min="0" step="0.01" type="number" value="0.50">
         </div>
       </div>
-      <div class="input-note">Essential biochemistry availability.</div>
+      <div class="input-note">Optional: surface availability of CHNOPS for Earth-like chemistry after earlier filters.</div>
+      <div class="bioelement-impact" id="bioelement-impact" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="input-note" id="bioelement-assumption" hidden>This reduction is a model assumption, not a measured planetary occurrence rate.</div>
       <div class="lit-range source-links">
         <span>Model range: 0.05 ~ 0.50   /</span>
         <a class="source-link" href="https://arxiv.org/abs/2203.10056" target="_blank" rel="noopener noreferrer" aria-label="Open source: Krijt et al. 2022">Krijt et al. 2022 <span class="source-link-icon" aria-hidden="true">↗</span></a>
@@ -1247,17 +1268,17 @@
             <label class="sim-control-check" for="robust-bounds">
               <input class="sim-control-hidden" id="robust-bounds" type="checkbox">
               <span class="toggle-box" aria-hidden="true"></span>
-              <span class="sim-control-text">Two endpoint scenarios — not bounds</span>
+              <span class="sim-control-text">Two endpoint scenarios - not bounds</span>
             </label>
           </div>
         </div>
       </div>
       <div class="input-note">These options affect Monte Carlo sampling and diagnostics only. They do not make the result a Bayesian posterior or an observational confidence interval. The deterministic calculation remains unchanged.</div>
       <details class="statistical-options">
-       <summary>Research options · rare events, disk uncertainty, MC precision and replicated Sobol</summary>
+       <summary>Research options - rare events, disk uncertainty, MC precision and replicated Sobol</summary>
        <div class="sim-options-grid">
         <div class="sim-option-field">
-         <label class="sim-option-label" for="mc-life-sampling">Complex Life · adaptive sampling</label>
+         <label class="sim-option-label" for="mc-life-sampling">Complex Life - adaptive sampling</label>
          <select class="sim-control-input" id="mc-life-sampling" data-statistics-control>
           <option value="logit" selected>Logit-normal (standard)</option>
           <option value="splitLog">Split-log (rare-event scenario)</option>
@@ -1284,9 +1305,9 @@
         </div>
         <div class="sim-option-field">
          <label class="sim-control-check"><input id="sobol-extended" type="checkbox" data-statistics-control> Extended Sobol analysis</label>
-         <label for="sobol-designs">Independent designs (3–8)</label>
+         <label for="sobol-designs">Independent designs (3-8)</label>
          <input class="sim-control-input" type="number" id="sobol-designs" min="3" max="8" step="1" value="4" data-statistics-control>
-         <label for="sobol-bootstraps">Paired bootstrap draws (50–500)</label>
+         <label for="sobol-bootstraps">Paired bootstrap draws (50-500)</label>
          <input class="sim-control-input" type="number" id="sobol-bootstraps" min="50" max="500" step="1" value="200" data-statistics-control>
         </div>
        </div>
@@ -1298,6 +1319,12 @@
   </div>
 </div>
    <div id="adv-panel">
+    <section id="optional-filters" aria-labelledby="optional-filters-title">
+     <h3 id="optional-filters-title">Optional filters</h3>
+     <p>Open a filter to see which other filters it can overlap with. Red arrows link pairs that may count the same condition twice. They do not measure the overlap.</p>
+     <div id="optional-overlap-status" role="status" hidden></div>
+     <div id="optional-filter-rows"></div>
+    </section>
     <div id="adv-options" style="display:block; margin-top:14px;">
      <div class="adv-module-card" id="adv-hostChannels">
       <div class="adv-module-header">
@@ -1421,7 +1448,7 @@
        <p class="adv-desc">
         Explicit atmospheric-retention factor for secondary atmospheres on Gyr timescales. Zahnle &amp; Catling 2017 show that which planets keep atmospheres follows escape (insolation versus escape velocity); the numeric value is a model prior.
        </p>
-       <p class="adv-overlap-note" style="font-size:9.5px;color:var(--text-dim);margin:4px 0 8px 0;">
+       <p class="adv-overlap-note">
         Atmospheric retention can overlap conceptually with surface-water retention because long-term surface water usually requires atmospheric persistence. If both modules are restrictive, interpret the result as a conservative compound habitability filter.
        </p>
        <div class="adv-grid">
@@ -1529,7 +1556,7 @@
       </div>
       <div class="adv-module-body" id="body-longterm">
        <p class="adv-desc">
-        Aggregates tectonics, radiogenic heat, and long-term climate feedback into a single geodynamic factor. Foley &amp; Smye 2018 find that stagnant-lid planets can sustain a habitable carbon cycle for ~1–5 Gyr, so read f_tectonics as sufficient long-term geodynamic activity, not as a plate-tectonics requirement.
+        Aggregates tectonics, radiogenic heat, and long-term climate feedback into a single geodynamic factor. Foley &amp; Smye 2018 find that stagnant-lid planets can sustain a habitable carbon cycle for ~1-5 Gyr, so read f_tectonics as sufficient long-term geodynamic activity, not as a plate-tectonics requirement.
        </p>
        <div class="adv-grid">
         <div class="adv-field">
@@ -1716,10 +1743,10 @@
       </div>
       <div class="adv-module-body" id="body-radialGHZ">
        <p class="adv-desc" id="radial-density-model-note">
-        Computes expected N_GHZ by integrating an exponential stellar disk with \(2\pi R\Sigma(R)\,dR\). The reference total is normalized over 0–30 kpc, independently of the selected annulus and scale length. No bulge, bar or halo is modelled.
+        Computes expected N_GHZ by integrating an exponential stellar disk with \(2\pi R\Sigma(R)\,dR\). The reference total is normalized over 0-30 kpc, independently of the selected annulus and scale length. No bulge, bar or halo is modelled.
        </p>
        <div class="adv-inline-note" id="adv-ghz-shared-note">
-        The GHZ boundaries, disk scale length and metallicity threshold are shared settings under Galaxy Settings → Shared radial geometry (currently <span id="adv-ghz-shared-values">7.0–9.0 kpc, R_d 2.6 kpc, [Fe/H] ≥ −1.0</span>). The disk star count changes N_GHZ when this module or Galaxy X radial count mode uses the integrator; radial bins control numerical integration accuracy here and in the radial distance profile.
+        The GHZ boundaries, disk scale length and metallicity threshold are shared settings under Galaxy Settings → Shared radial geometry (currently <span id="adv-ghz-shared-values">7.0-9.0 kpc, R_d 2.6 kpc, [Fe/H] ≥ −1.0</span>). The disk star count changes N_GHZ when this module or Galaxy X radial count mode uses the integrator; radial bins control numerical integration accuracy here and in the radial distance profile.
        </div>
        <div class="adv-grid">
         <div class="adv-field">
@@ -1733,7 +1760,7 @@
          <label>
           Radial bins
          </label>
-         <input id="adv_radial_bins" max="500" min="20" step="10" type="number" value="100"/>
+         <input id="adv_radial_bins" max="500" min="20" step="1" type="number" value="100" required/>
         </div>
        </div>
        <div class="adv-inline-note" id="adv-ghz-result">
@@ -1773,7 +1800,7 @@
        <p class="adv-desc">
         Surface-habitability penalty due to sustained XUV flux, flares and CMEs.
        </p>
-       <p class="adv-overlap-note" style="font-size:9.5px;color:var(--text-dim);margin:4px 0 8px 0;">
+       <p class="adv-overlap-note">
         This module can overlap conceptually with magnetosphere and radiation-survival terms because all involve high-energy stellar or cosmic radiation exposure. It remains multiplicative by design.
        </p>
        <div class="adv-grid">
@@ -1864,7 +1891,7 @@
        <p class="adv-desc">
         Fraction of systems permitting stable habitable-zone orbits in binaries or multiples.
        </p>
-       <p class="adv-overlap-note" style="font-size:9.5px;color:var(--text-dim);margin:4px 0 8px 0;">
+       <p class="adv-overlap-note">
         This module multiplies on top of the base orbital-stability factor (f_stab). It is useful for binary-specific dynamical filtering, but restrictive values can stack with f_stability.
        </p>
        <div class="adv-grid">
@@ -1910,7 +1937,7 @@
        <p class="adv-desc">
         Fraction surviving lethal GRB/SN exposure over multi-Gyr timescales.
        </p>
-       <p class="adv-overlap-note" style="font-size:9.5px;color:var(--text-dim);margin:4px 0 8px 0;">
+       <p class="adv-overlap-note">
         This module can overlap conceptually with magnetosphere and space-weather shielding assumptions. Treat restrictive combined settings as a conservative compound-radiation scenario.
        </p>
        <div class="adv-grid">
@@ -2007,7 +2034,7 @@
       </div>
       <div class="adv-module-body" id="body-sensitivity">
        <p class="adv-desc">
-        Computes Pearson correlations between log₁₀(X) and log₁₀(N). Each series must be positive in every draw and have nonzero variance. Scores are associations, not causal effects or shares of variance.
+        Computes Pearson correlations between log₁₀(X) and log₁₀(N) for the actual sampled inputs X, before they are combined into derived equation terms. Each series must be positive in every draw and have nonzero variance. Scores are associations, not causal effects or shares of variance.
        </p>
        <div id="adv-tornado-container" style="min-height:50px;">
        </div>
@@ -2079,14 +2106,15 @@
        </div>
       </div>
       <div class="input-card physical">
-       <label>
+       <label for="galaxy-thickness">
         Disk Thickness (light years)
        </label>
        <div class="param-inputs">
         <div class="param-mean-row">
-         <input id="galaxy-thickness" min="0" step="100" type="number" value="1000"/>
+         <input id="galaxy-thickness" min="0" step="any" type="number" value="1000" required aria-describedby="galaxy-thickness-error"/>
         </div>
        </div>
+       <div id="galaxy-thickness-error" class="input-note" role="status"></div>
       </div>
       <div class="input-card physical">
        <label for="galaxy-earth-distance">
@@ -2138,7 +2166,7 @@
       </div>
      </div>
      <div id="galaxy-radial-note" class="input-note" style="display:none; margin-top:6px;">
-      Radial mode computes N<sub>GHZ</sub> from an exponential disk density profile weighted by metallicity and supernova survival. The shared boundaries, scale length and metallicity threshold are visible below; Advanced Modules → Radial GHZ Integrator sets the disk star count and numerical bins.
+      Radial mode uses the selected profile or reference exponential disk, weighted by metallicity and supernova survival. Choosing Manual or Simple switches off the advanced radial integrator. Shared boundaries and metallicity are below. Set the disk star count and numerical bins in Advanced Modules → Radial GHZ Integrator.
      </div>
      <div class="input-note galaxy-source-note">
       Galaxy X is a user-defined scaling scenario. Its GHZ star count comes from the selected manual, total-stars × fraction, or transferred radial-disk method. None is calibrated to Galaxy X's chemical evolution or measured GHZ; the radial method does not derive its profile from the entered galaxy diameter.
@@ -2182,7 +2210,7 @@
      <section class="galaxy-annulus-card" id="galaxy-annulus-selector" aria-labelledby="galaxy-annulus-title">
       <div class="galaxy-annulus-heading">
        <h3 id="galaxy-annulus-title">Galactic research region</h3>
-       <output id="galaxy-annulus-readout" aria-live="polite">7.0–9.0 kpc</output>
+       <output id="galaxy-annulus-readout" aria-live="polite">7.0-9.0 kpc</output>
       </div>
       <div class="galaxy-annulus-layout">
        <svg id="galaxy-annulus-map" viewBox="0 0 360 360" role="group" aria-labelledby="galaxy-annulus-map-title galaxy-annulus-map-desc">
@@ -2198,8 +2226,8 @@
         <circle id="galaxy-annulus-outer-edge" class="galaxy-annulus-edge" cx="180" cy="180" r="45"/>
         <g class="galaxy-annulus-axis" aria-hidden="true"><text x="207" y="176">5</text><text x="232" y="176">10</text><text x="257" y="176">15</text><text x="282" y="176">20</text><text x="307" y="176">25</text><text x="330" y="198" text-anchor="end">30 kpc</text></g>
         <circle class="galaxy-annulus-centre" cx="180" cy="180" r="3"/>
-        <text class="galaxy-annulus-caption" x="180" y="344" text-anchor="middle">Illustrative face-on view · not observational data</text>
-        <g id="galaxy-annulus-observer" aria-hidden="true"><path d="M 0 6 V 22 H 7"/><circle r="4"/><text x="10" y="26">Observer R₀</text></g>
+        <text class="galaxy-annulus-caption" x="180" y="344" text-anchor="middle">Illustrative face-on view - not observational data</text>
+        <g id="galaxy-annulus-observer" aria-hidden="true"><path d="M 0 -6 V -32 H 3"/><circle r="4"/><text x="5" y="-29">Observer R₀</text></g>
         <g id="galaxy-annulus-inner-handle" class="galaxy-annulus-handle" data-annulus-boundary="inner" role="slider" tabindex="0" aria-label="Inner annulus boundary in kiloparsecs" aria-valuemin="0" aria-valuemax="20" aria-valuenow="7" aria-orientation="horizontal" transform="translate(155.25 155.25)"><circle class="galaxy-annulus-hit" r="34"/><circle class="galaxy-annulus-knob" r="6"/><text y="-14" text-anchor="middle">IN</text></g>
         <g id="galaxy-annulus-outer-handle" class="galaxy-annulus-handle" data-annulus-boundary="outer" role="slider" tabindex="0" aria-label="Outer annulus boundary in kiloparsecs" aria-valuemin="0.1" aria-valuemax="30" aria-valuenow="9" aria-orientation="horizontal" transform="translate(211.82 211.82)"><circle class="galaxy-annulus-hit" r="34"/><circle class="galaxy-annulus-knob" r="6"/><text y="22" text-anchor="middle">OUT</text></g>
        </svg>
@@ -2215,9 +2243,9 @@
          <summary>Observational data &amp; limits</summary>
          <p><strong>Current calculation: a model, not a catalogue census.</strong> The reference mode uses the existing exponential disk. The source tabs can instead apply published Gaia/AllWISE and 2MASS density shapes or 186 imported APOGEE population-fit rows, with a separately assumed star-count normalization. The existing heuristic metallicity and supernova-survival weights remain separate. The complete billion-source catalogues are not downloaded or added together.</p>
          <ul>
-          <li><a href="https://gea.esac.esa.int/archive/" target="_blank" rel="noopener noreferrer">Gaia DR3 archive ↗</a> — positions, parallaxes and photometry for mapping observed sources.</li>
-          <li><a href="https://www.eso.org/public/news/eso2413/" target="_blank" rel="noopener noreferrer">VVV / VVVX infrared surveys ↗</a> — complementary observations of dusty, crowded inner-Galaxy regions.</li>
-          <li><a href="https://arxiv.org/abs/2507.17629" target="_blank" rel="noopener noreferrer">APOGEE density profiles — Imig et al. (2025) ↗</a> — population models corrected for survey selection, with <a href="https://zenodo.org/records/16423243" target="_blank" rel="noopener noreferrer">public data and code ↗</a>; not direct counts of every star.</li>
+          <li><a href="https://gea.esac.esa.int/archive/" target="_blank" rel="noopener noreferrer">Gaia DR3 archive ↗</a> - positions, parallaxes and photometry for mapping observed sources.</li>
+          <li><a href="https://www.eso.org/public/news/eso2413/" target="_blank" rel="noopener noreferrer">VVV / VVVX infrared surveys ↗</a> - complementary observations of dusty, crowded inner-Galaxy regions.</li>
+          <li><a href="https://arxiv.org/abs/2507.17629" target="_blank" rel="noopener noreferrer">APOGEE density profiles - Imig et al. (2025) ↗</a> - population models corrected for survey selection, with <a href="https://zenodo.org/records/16423243" target="_blank" rel="noopener noreferrer">public data and code ↗</a>; not direct counts of every star.</li>
          </ul>
          <p>Observed objects, stellar number density and stellar mass density are different quantities. Dust, crowding, brightness limits and uncertain distances must be accounted for. Catalogues overlap and their totals must not simply be added.</p>
         </details>
@@ -2229,7 +2257,7 @@
         <span class="galaxy-data-kind">Catalogue evidence and regional population models</span>
        </div>
        <p class="galaxy-data-intro">Selecting a supported profile recalculates the annulus. Catalogue inventories are not added or used as the total Galactic star count.</p>
-       <p class="galaxy-data-assumption">Profile-shaped estimate · total stars is a user assumption. Published profile-parameter uncertainty is not sampled by the current Monte Carlo calculation.</p>
+       <p class="galaxy-data-assumption">Profile-shaped estimate - total stars is a user assumption. Published profile-parameter uncertainty is not sampled by the current Monte Carlo calculation.</p>
        <div class="galaxy-data-actions"><button class="galaxy-data-reference" id="galaxy-data-reference" type="button" disabled>Use reference disk</button><a class="galaxy-data-normalization-link" href="#adv_N_total_stars" data-galaxy-data-normalization-link hidden>Edit assumed total stars ↗</a></div>
        <div class="galaxy-data-tabs" role="tablist" aria-label="Galactic observational data sources">
         <button class="galaxy-data-tab" id="galaxy-data-tab-gaia" type="button" role="tab" aria-selected="true" aria-controls="galaxy-data-panel-gaia" tabindex="0" data-galactic-source="gaia">Gaia DR3</button>
@@ -2241,7 +2269,7 @@
        <div class="galaxy-data-panel" id="galaxy-data-panel-gaia" role="tabpanel" aria-labelledby="galaxy-data-tab-gaia" tabindex="0">
         <div class="galaxy-data-summary">
          <div><span class="galaxy-data-label">Catalogue inventory</span><strong>About 1.8 billion sources</strong><span class="galaxy-data-subtext">Detected sources, not a complete Galactic census</span></div>
-         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0–9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
+         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0-9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
         </div>
         <div class="galaxy-data-calculation"><span class="galaxy-data-label">Regional calculation</span><output data-galaxy-data-result>Not applied to the calculation.</output><p class="galaxy-data-unweighted" data-galaxy-data-unweighted hidden></p><p data-galaxy-data-support>The catalogue inventory above is not used as the number of stars in this annulus.</p><details class="galaxy-data-profile-details" data-galaxy-data-profile-details hidden><summary>Profile validity &amp; assumptions</summary><ul class="galaxy-data-profile-limits" data-galaxy-data-profile-limits hidden></ul></details><p class="galaxy-data-uncertainty" data-galaxy-data-uncertainty></p></div>
         <p>Positions and photometry, with parallaxes and proper motions for a large subset, support reconstruction of the observed stellar distribution.</p>
@@ -2251,7 +2279,7 @@
        <div class="galaxy-data-panel" id="galaxy-data-panel-vvv" role="tabpanel" aria-labelledby="galaxy-data-tab-vvv" tabindex="0" hidden>
         <div class="galaxy-data-summary">
          <div><span class="galaxy-data-label">Survey inventory</span><strong>More than 1.5 billion objects</strong><span class="galaxy-data-subtext">Near-infrared detections in the survey footprint</span></div>
-         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0–9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
+         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0-9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
         </div>
         <div class="galaxy-data-calculation"><span class="galaxy-data-label">Regional calculation</span><output data-galaxy-data-result>Not applied to the calculation.</output><p class="galaxy-data-unweighted" data-galaxy-data-unweighted hidden></p><p data-galaxy-data-support>The catalogue inventory above is not used as the number of stars in this annulus.</p><details class="galaxy-data-profile-details" data-galaxy-data-profile-details hidden><summary>Profile validity &amp; assumptions</summary><ul class="galaxy-data-profile-limits" data-galaxy-data-profile-limits hidden></ul></details><p class="galaxy-data-uncertainty" data-galaxy-data-uncertainty></p></div>
         <p>Near-infrared observations complement Gaia in dusty and crowded regions of the inner Milky Way.</p>
@@ -2261,7 +2289,7 @@
        <div class="galaxy-data-panel" id="galaxy-data-panel-twomass" role="tabpanel" aria-labelledby="galaxy-data-tab-twomass" tabindex="0" hidden>
         <div class="galaxy-data-summary">
          <div><span class="galaxy-data-label">Point-source catalogue</span><strong>About 471 million sources</strong><span class="galaxy-data-subtext">Positional and near-infrared photometric measurements</span></div>
-         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0–9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
+         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0-9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
         </div>
         <div class="galaxy-data-calculation"><span class="galaxy-data-label">Regional calculation</span><output data-galaxy-data-result>Not applied to the calculation.</output><p class="galaxy-data-unweighted" data-galaxy-data-unweighted hidden></p><p data-galaxy-data-support>The catalogue inventory above is not used as the number of stars in this annulus.</p><details class="galaxy-data-profile-details" data-galaxy-data-profile-details hidden><summary>Profile validity &amp; assumptions</summary><ul class="galaxy-data-profile-limits" data-galaxy-data-profile-limits hidden></ul></details><p class="galaxy-data-uncertainty" data-galaxy-data-uncertainty></p></div>
         <p>Nearly all-sky J, H and Ks observations provide source-density information and a basis for stellar-population modelling.</p>
@@ -2271,7 +2299,7 @@
        <div class="galaxy-data-panel" id="galaxy-data-panel-apogee" role="tabpanel" aria-labelledby="galaxy-data-tab-apogee" tabindex="0" hidden>
         <div class="galaxy-data-summary">
          <div><span class="galaxy-data-label">Imig et al. (2025) sample</span><strong>203,197 red giant branch stars</strong><span class="galaxy-data-subtext">The 186 retained fit rows represent 199,261 of these tracers.</span></div>
-         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0–9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
+         <div><span class="galaxy-data-label">Selected annulus</span><output data-galaxy-data-region>7.0-9.0 kpc</output><span class="galaxy-data-subtext">Galactocentric radius</span></div>
         </div>
         <div class="galaxy-data-calculation"><span class="galaxy-data-label">Regional calculation</span><output data-galaxy-data-result>Not applied to the calculation.</output><p class="galaxy-data-unweighted" data-galaxy-data-unweighted hidden></p><p data-galaxy-data-support>The catalogue inventory above is not used as the number of stars in this annulus.</p><details class="galaxy-data-profile-details" data-galaxy-data-profile-details hidden><summary>Profile validity &amp; assumptions</summary><ul class="galaxy-data-profile-limits" data-galaxy-data-profile-limits hidden></ul></details><p class="galaxy-data-uncertainty" data-galaxy-data-uncertainty></p></div>
         <p>Published fits reconstruct the density of stellar populations by age and chemical abundance after correcting for the APOGEE survey selection.</p>
@@ -2287,7 +2315,7 @@
          <div class="galaxy-diagnostics-results" id="galaxy-diagnostics-results" hidden>
           <div class="galaxy-diagnostics-table-scroll" tabindex="0" role="region" aria-label="Same-normalization density-profile comparison">
            <table class="galaxy-diagnostics-table">
-            <caption>Same-normalization profile comparison · estimated stars in the selected annulus</caption>
+            <caption>Same-normalization profile comparison - estimated stars in the selected annulus</caption>
             <thead><tr><th scope="col">Profile</th><th scope="col">Before weights</th><th scope="col">Both weights</th><th scope="col">Relative to applied profile</th></tr></thead>
             <tbody id="galaxy-diagnostics-comparison-rows"></tbody>
            </table>
@@ -2296,7 +2324,7 @@
           <p class="galaxy-diagnostics-note">These are alternative spatial-shape scenarios, not independent censuses of the same stellar population. Their spread is not a confidence interval, and no profile averaging is applied.</p>
           <div class="galaxy-diagnostics-table-scroll" tabindex="0" role="region" aria-label="Counterfactual metallicity and supernova-weight comparison">
            <table class="galaxy-diagnostics-table">
-            <caption>Heuristic-weight sensitivity · each column is a separate counterfactual</caption>
+            <caption>Heuristic-weight sensitivity - each column is a separate counterfactual</caption>
             <thead><tr><th scope="col">Profile</th><th scope="col">No weights</th><th scope="col">Metallicity only</th><th scope="col">SN only</th><th scope="col">Both</th></tr></thead>
             <tbody id="galaxy-diagnostics-weight-rows"></tbody>
            </table>
@@ -2313,7 +2341,7 @@
          </section>
          <section class="galaxy-diagnostics-normalization" aria-labelledby="galaxy-normalization-title">
           <h5 id="galaxy-normalization-title">Optional total-star sensitivity scenario</h5>
-          <p class="galaxy-diagnostics-note" id="galaxy-normalization-help">Enter your own lower and upper total-star assumptions on the common 3–20 kpc disk, enclosing the current assumed total. Blank fields leave this scenario unset. This is a deterministic what-if range, not a Monte Carlo input, confidence interval, or change to the calculation.</p>
+          <p class="galaxy-diagnostics-note" id="galaxy-normalization-help">Enter your own lower and upper total-star assumptions on the common 3-20 kpc disk, enclosing the current assumed total. Blank fields leave this scenario unset. This is a deterministic what-if range, not a Monte Carlo input, confidence interval, or change to the calculation.</p>
           <div class="galaxy-normalization-inputs">
            <div><label for="galaxy-normalization-low">Lower assumed total stars</label><input id="galaxy-normalization-low" type="number" min="0" step="any" inputmode="decimal" data-galaxy-diagnostic-control aria-describedby="galaxy-normalization-help galaxy-normalization-status"/></div>
            <div><label for="galaxy-normalization-high">Upper assumed total stars</label><input id="galaxy-normalization-high" type="number" min="0" step="any" inputmode="decimal" data-galaxy-diagnostic-control aria-describedby="galaxy-normalization-help galaxy-normalization-status"/></div>
@@ -2337,12 +2365,12 @@
       <input id="distance-observer-R" max="20" min="1" step="0.1" type="number" value="8.0"/>
      </div>
      <div class="input-note" id="distance-observer-note" role="status"></div>
-     <div class="distance-geometry-title">Observable Universe · reference population</div>
+     <div class="distance-geometry-title">Observable Universe - reference population</div>
      <div class="adv-grid distance-geometry-grid">
       <div class="adv-field">
        <label for="universe-denominator">Transfer yield per</label>
        <select id="universe-denominator" aria-describedby="universe-scale-help">
-         <option value="auto" selected>Auto · disk, galaxy or assumed total</option>
+         <option value="auto" selected>Auto - disk, galaxy or assumed total</option>
         <option value="manual">Specified parent population</option>
         <option value="ghz">Selected GHZ stars only</option>
        </select>
@@ -2389,7 +2417,7 @@
      </div>
      </div>
      <div class="input-note" id="distance-geometry-note">
-      <strong>Geometry.</strong> The inner and outer boundaries set the radial support of every nearest-distance model in any scenario, and the detection annulus for the Milky Way. Galaxy X detection uses them when the radial count mode or advanced radial module is selected; manual and simple count modes use a diameter-scaled proxy while that module is off. Scale length R<sub>d</sub> and the metallicity threshold shape the radial density distance profile even when the module is off. <strong>N<sub>GHZ</sub>.</strong> All four also change the star count N<sub>GHZ</sub> when either the advanced radial module or Galaxy X radial count mode is selected. The default 7–9 kpc interval summarizes the time-dependent model of <a href="https://doi.org/10.1126/science.1092322" target="_blank" rel="noopener noreferrer">Lineweaver et al. (2004)</a>; transferring it to Galaxy X, R<sub>d</sub> = 2.6 kpc and [Fe/H] ≥ −1.0 are model choices, not measurements of that galaxy's GHZ.
+      <strong>Geometry.</strong> The inner and outer boundaries set the radial support of every nearest-distance model in any scenario, and the detection annulus for the Milky Way. Galaxy X detection uses them when the radial count mode or advanced radial module is selected; manual and simple count modes use a diameter-scaled proxy while that module is off. Scale length R<sub>d</sub> and the metallicity threshold shape the radial density distance profile even when the module is off. <strong>N<sub>GHZ</sub>.</strong> All four also change the star count N<sub>GHZ</sub> when either the advanced radial module or Galaxy X radial count mode is selected. The default 7-9 kpc interval summarizes the time-dependent model of <a href="https://doi.org/10.1126/science.1092322" target="_blank" rel="noopener noreferrer">Lineweaver et al. (2004)</a>; transferring it to Galaxy X, R<sub>d</sub> = 2.6 kpc and [Fe/H] ≥ −1.0 are model choices, not measurements of that galaxy's GHZ.
      </div>
     </div>
    </div>
@@ -2414,7 +2442,7 @@
 
      <div class="ceq-group">
       <div class="ceq-label">Observable-universe scaling</div>
-      <div class="ceq-formula">\[ Y_{\star} = \frac{N}{N_{\mathrm{ref}}} \qquad N_{\mathrm{universe}} = Y_{\star}\, N_{\star,\mathrm{obs}} \quad (N_{\star,\mathrm{obs}} \approx 10^{22}\text{–}10^{24}) \]</div>
+      <div class="ceq-formula">\[ Y_{\star} = \frac{N}{N_{\mathrm{ref}}} \qquad N_{\mathrm{universe}} = Y_{\star}\, N_{\star,\mathrm{obs}} \quad (N_{\star,\mathrm{obs}} \approx 10^{22}\text{-}10^{24}) \]</div>
       <div class="ceq-note">N<sub>ref</sub> is the assumed parent population, the total model galaxy or the full radial disk. Only the explicit GHZ-only option uses N<sub>GHZ</sub>. Already-normalized yields are used directly.</div>
      </div>
 
@@ -2664,7 +2692,7 @@
     <summary>Model assumptions and scientific sources</summary>
    <div class="nt-intro">
       <strong>The problem in plain terms:</strong> The selected research-card chain estimates a model count of possible worlds. That count alone cannot establish whether any transmitter exists or whether a signal intersects Earth and a real survey could detect it. This separate scenario explores a transmitter fraction, assumed search reach and timing window.<br><br>
-      <strong>1 / Search reach H.</strong> H is an independently chosen radius in light-years for the signal type and receiver you want to model. The default 2D model measures the overlap of a search circle and the GHZ annulus. The optional 3D model integrates the weighted population inside a search sphere through a disk of finite thickness. H is a user scenario setting, not a measured sensitivity limit or a consequence of transmitter lifetime. For the Milky Way the editable detection annulus defaults to the literature-informed 7–9 kpc model region of <a href="https://doi.org/10.1126/science.1092322" target="_blank" rel="noopener noreferrer">Lineweaver, Fenner &amp; Gibson (2004)</a>. Edited boundaries still apply after the Radial GHZ Integrator is switched off; enabling that module also recalculates the candidate count. In 2D, Galaxy X manual and simple count modes use a diameter-scaled annulus proxy while the advanced radial module is off. Radial count mode and 3D signals use the shared boundaries as an uncalibrated Milky Way-style transfer. Real SETI search coverage has several dimensions beyond distance; see <a href="https://doi.org/10.3847/1538-3881/aae099" target="_blank" rel="noopener noreferrer">Wright, Kanodia &amp; Lubar (2018)</a>.<br><br>
+      <strong>1 / Search reach H.</strong> H is an independently chosen radius in light-years for the signal type and receiver you want to model. The default 2D model measures the overlap of a search circle and the GHZ annulus. The optional 3D model integrates the weighted population inside a search sphere through a disk of finite thickness. H is a user scenario setting, not a measured sensitivity limit or a consequence of transmitter lifetime. For the Milky Way the editable detection annulus defaults to the literature-informed 7-9 kpc model region of <a href="https://doi.org/10.1126/science.1092322" target="_blank" rel="noopener noreferrer">Lineweaver, Fenner &amp; Gibson (2004)</a>. Edited boundaries still apply after the Radial GHZ Integrator is switched off; enabling that module also recalculates the candidate count. In 2D, Galaxy X manual and simple count modes use a diameter-scaled annulus proxy while the advanced radial module is off. Radial count mode and 3D signals use the shared boundaries as an uncalibrated Milky Way-style transfer. Real SETI search coverage has several dimensions beyond distance; see <a href="https://doi.org/10.3847/1538-3881/aae099" target="_blank" rel="noopener noreferrer">Wright, Kanodia &amp; Lubar (2018)</a>.<br><br>
       <strong>2 / Emission duration L.</strong> Each transmitter-bearing world is assumed to start one continuous episode at a uniformly distributed time in an assumed 13.5-billion-year interval. The arrival chance at distance d in light-years is max(0, min(L, T − d)) ÷ T, with T = 13.5 billion years and a delay of d years. This reduces to L ÷ T when d + L ≤ T. The source could have stopped emitting before its signal arrived.<br><br>
       <strong>3 / Transmitter fraction f_tx.</strong> This user prior is the share of modelled Earth-like candidates assumed ever to produce the modelled signal type. It does not already encode H. The filter applies only when the active result counts such planets; earlier stages and per-star yields show no transmitter probability.<br><br>
       <strong>The count, spatial reach and timing combine in this scenario.</strong> When timing is constant across the annulus they multiply as three factors; otherwise the calculator integrates the distance-dependent arrival chance. This is a conditional model probability, not an observational SETI detection rate. The model does not include signal power, frequency, beaming, duty cycle, survey completeness or propagation losses. <a href="https://doi.org/10.1088/1538-3873/aaac6a" target="_blank" rel="noopener noreferrer">Grimaldi et al. (2018)</a> show why previously emitted signals continue beyond their source's emission lifetime; <a href="https://doi.org/10.3847/1538-3881/abec48" target="_blank" rel="noopener noreferrer">Balbi &amp; Ćirković (2021)</a> distinguish technosignature duration from civilisation lifetime.
@@ -2673,8 +2701,8 @@
     <div class="adv-field">
      <label for="detection-geometry">Spatial model for signals</label>
      <select id="detection-geometry" aria-describedby="detection-geometry-help">
-      <option value="uniform2d" selected>Uniform annulus · projected 2D</option>
-      <option value="radial3d">Weighted radial disk · finite 3D</option>
+      <option value="uniform2d" selected>Uniform annulus - projected 2D</option>
+      <option value="radial3d">Weighted radial disk - finite 3D</option>
      </select>
      <div class="input-note" id="detection-geometry-help">2D uses projected area. 3D uses the shared radial boundaries, weighted density and disk thickness with the observer in the midplane. The spatial profile for signals stays at its central values across population draws.</div>
     </div>
@@ -2706,7 +2734,7 @@
      <span class="det-preset-label">Quick presets</span>
      <button class="det-mini-btn" data-detection-preset="pessimistic" data-tone="pessimistic" id="det-preset-pessimistic" type="button">Pessimistic</button>
      <button class="det-mini-btn" data-detection-preset="optimistic" data-tone="optimistic" id="det-preset-optimistic" type="button">Optimistic</button>
-     <span style="font-size:9.5px;color:var(--text-dim);">Pessimistic: L 3,000 yr, H 3,000 ly, f_tx 0.0001 · Optimistic: L 30,000 yr, H 30,000 ly, f_tx 0.01</span>
+     <span style="font-size:9.5px;color:var(--text-dim);">Pessimistic: L 3,000 yr, H 3,000 ly, f_tx 0.0001 - Optimistic: L 30,000 yr, H 30,000 ly, f_tx 0.01</span>
     </div>
     <div id="detection-quick-result" class="det-quick-result" aria-live="polite"></div>
     <div class="input-note detection-prior-note">L, H and f_tx are independent user-supplied scenario assumptions. The default H = 30,000 ly has no survey calibration. Changing L alone changes the timing factor; changing H alone changes the search-area factor.</div>
@@ -2809,20 +2837,20 @@
    </main>
    </div>
    <div class="footer">
-    <span>© Are We Alone in the Universe? Research modelling tool v2.22   / Also by the author of: <a href="https://www.apocalypseclock.com/" rel="noopener noreferrer" target="_blank" style="text-decoration:none;color:inherit;">Apocalypse Clock</a></span>
+    <span>© Are We Alone in the Universe? Research modelling tool v2.22.2   / Also by the author of: <a href="https://www.apocalypseclock.com/" rel="noopener noreferrer" target="_blank" style="text-decoration:none;color:inherit;">Apocalypse Clock</a></span>
    </div>
   </div>
   <div id="copy-tooltip">
    Copied!
   </div>
-  <script src="src/scientific-parameters.js?v=site-v2.22-20261225"></script>
+  <script src="src/scientific-parameters.js?v=site-v2.22.2-20261226"></script>
   <script src="src/apogee-imig2025-data.js?v=galactic-data-20261105"></script>
   <script src="src/galactic-density-profiles.js?v=galactic-data-20261105"></script>
-  <script  src="src/calculator-core.js?v=site-v2.22-20261225"></script>
-<script src="src/charts.js?v=site-v2.22-20261225"></script>
-<script  src="src/share.js?v=site-v2.22-20261225"></script>
-<script src="src/accessibility.js?v=site-v2.22-20261225"></script>
-<script src="src/galaxy-observations.js?v=site-v2.22-20261225"></script>
-<script  src="src/app.js?v=site-v2.22-20261225"></script>
+  <script  src="src/calculator-core.js?v=site-v2.22.2-20261226"></script>
+<script src="src/charts.js?v=site-v2.22.2-20261226"></script>
+<script  src="src/share.js?v=site-v2.22.2-20261226"></script>
+<script src="src/accessibility.js?v=site-v2.22.2-20261226"></script>
+<script src="src/galaxy-observations.js?v=site-v2.22.2-20261226"></script>
+<script  src="src/app.js?v=site-v2.22.2-20261226"></script>
  </body>
 </html>

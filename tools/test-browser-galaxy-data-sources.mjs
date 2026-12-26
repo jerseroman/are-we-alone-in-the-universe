@@ -138,8 +138,8 @@ try {
       { selected: selected.state.selectedId, applied: selected.state.appliedId, count: selected.state.count,
         weightedReference: reference.weighted, unweighted: selected.state.unweightedCount,
         unweightedReference: reference.unweighted, normalization: selected.normalization });
-      check(selected.scaleDisabled && /3–20 kpc/.test(selected.panelText) &&
-        /Assumed stars on the 3–20 kpc disk/.test(selected.normalizationLabel) && selected.normalizationLabelHeight > 0 &&
+      check(selected.scaleDisabled && /3-20 kpc/.test(selected.panelText) &&
+        /Assumed stars on the 3-20 kpc disk/.test(selected.normalizationLabel) && selected.normalizationLabelHeight > 0 &&
         /user assumption|adopted total|supplied independently|user-supplied/i.test(selected.panelText) &&
         /not a full observational uncertainty interval|not propagated|not sampled/i.test(selected.panelText),
       `${width}px: ${id} labels its 3–20 kpc conditional normalization and omitted uncertainty; inactive R_d is disabled.`);
@@ -271,7 +271,7 @@ try {
     check(!outside.state.supported && outside.state.count === null && outside.displayedCount === undefined &&
       Number.isNaN(outside.details.N_GHZ) && !blocked.running && !blocked.completed && !blocked.deterministic && blocked.samples === 0 &&
       /Calculation is blocked/.test(outside.statusText) && /Regional estimate unavailable/.test(outside.panelText) &&
-      /3–20 kpc/.test(blocked.status) && /3–20 kpc/.test(blocked.visibleReason) && /3–20 kpc/.test(blocked.note),
+      /3-20 kpc/.test(blocked.status) && /3-20 kpc/.test(blocked.visibleReason) && /3-20 kpc/.test(blocked.note),
     `${width}px: an annulus beyond the 3–20 kpc support blocks Calculate and shows the reason without a fabricated partial count.`,
     { supported: outside.state.supported, count: outside.state.count, detailsCount: outside.details.N_GHZ, blocked });
 

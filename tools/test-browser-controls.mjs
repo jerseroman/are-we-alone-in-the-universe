@@ -108,6 +108,8 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('.calibration-badge[aria-description]').length > 0, null, { timeout: 60000 });
     // Lay out every control: open disclosures and every interval row.
     await page.evaluate(() => {
+      document.querySelectorAll('#optional-filter-rows [aria-checked="false"][data-research-filter]')
+        .forEach(toggle => toggle.click());
       document.querySelectorAll('details').forEach(d => { d.open = true; });
       document.querySelectorAll('.interval-row').forEach(r => r.classList.add('visible'));
     });

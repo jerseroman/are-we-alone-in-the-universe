@@ -1,6 +1,6 @@
 # Distance Model Method
 
-_Revised for v2.20._
+_Revised for v2.22._
 
 The nearest-distance panel uses Poisson point-process approximations. The geometric expectations are conditional on the stated spatial-process, density and finite-region assumptions; numerical tests verify their implementation, not an observed distribution of planets.
 
@@ -93,7 +93,7 @@ The current radial GHZ approximation uses these explicit constants. All of them 
 - metallicity transition: `w_met = 1 / (1 + exp(-([Fe/H] - [Fe/H]_threshold) / 0.05))` (heuristic transition width of 0.05 dex);
 - supernova-survival proxy: `w_SN = 1 / (1 + exp(-0.8 (R - 4)))` (heuristic logistic form, midpoint and slope). Gowanlock, Patton & McConnell 2011 model type Ia and II supernova sterilization in the Milky Way, but they do not derive this function, and it should not be attributed to them.
 
-**Numerical integration and decomposition (v2.21).** The reference disk support is `0 <= R <= R_max` with fixed `R_max = 30 kpc`, and `adv_N_total_stars` is the number of stars on that support. The integrator reports three successive quantities:
+**Numerical integration and decomposition (v2.22).** The reference disk support is `0 <= R <= R_max` with fixed `R_max = 30 kpc`, and `adv_N_total_stars` is the number of stars on that support. The integrator reports three successive quantities:
 
 1. `N_geometric = N_tot × [G(R_in) - G(R_out)] / [G(0) - G(R_max)]` with `G(R) = (1 + R/R_d) exp(-R/R_d)`, the exact exponential-disk count of all modelled disk stars in the annulus. It carries no weight and is not a host-star selection: the metallicity weight is applied in the next step, and stellar type, age and planet occurrence enter later in the equation.
 2. `metallicity factor`: the mean of `w_met` over those stars.
@@ -109,8 +109,8 @@ The live graph under the radial controls plots two *differential* model profiles
 
 The radial distance model uses the same boundaries, so their effect on the nearest-neighbour distance depends on where the candidate count comes from (mathematical consequence of the normalization; projected radial distances for the full Kepler/Gaia preset, not the initial stellar selection):
 
-- **Fixed candidate count** (manual `N_GHZ`): the count does not depend on the annulus, so the narrower 7–9 kpc annulus concentrates the same candidates near the solar-neighbourhood radius. The near-solar intensity rises about fourfold and the radial nearest distance roughly halves (about 174 to 87 light-years for the full preset).
-- **Radial GHZ module on**: the star count is proportional to the weighted annulus integral `W`, and the density profile is normalized by the same `W`, so `W` cancels in the near-solar intensity. The total count falls, but the near-solar intensity and the nearest distance barely change (about 60 light-years in both cases).
+- **Fixed candidate count** (manual `N_GHZ`): the count does not depend on the annulus, so the narrower 7–9 kpc annulus concentrates the same candidates near the solar-neighbourhood radius. The near-solar intensity rises about fourfold and the radial nearest distance roughly halves (about 67 to 34 light-years for the full preset).
+- **Radial GHZ module on**: the star count is proportional to the weighted annulus integral `W`, and the density profile is normalized by the same `W`, so `W` cancels in the near-solar intensity. The total count falls, but the near-solar intensity and the nearest distance barely change (about 23 light-years in both cases).
 
 The `-0.07 dex/kpc` metallicity slope is a simplified model parameter, not a fitted result in this application. It is of the same order as the Cepheid gradient of Genovali et al. 2014, about `-0.060 +/- 0.002 dex/kpc` from roughly 450 Cepheids; that value describes the young thin disk, and the same paper notes that older populations show flatter gradients, so it does not validate the slope for the whole stellar population counted here. The `0.5 dex` intercept is not taken from that paper. The sigmoid metallicity transition replaces a previous hard cutoff so small changes to the threshold do not create stepwise jumps at radial-bin centres.
 

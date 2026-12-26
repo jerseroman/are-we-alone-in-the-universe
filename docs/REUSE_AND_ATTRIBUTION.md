@@ -1,6 +1,6 @@
 # Reuse and Attribution
 
-_Revised for v2.20._
+_Revised for v2.22._
 
 Official project name:
 Are We Alone in the Universe? Earth-like Planet Calculator

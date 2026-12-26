@@ -2,7 +2,7 @@
 
 [Open the calculator](https://jerseroman.github.io/are-we-alone-in-the-universe/) | [Read the paper](https://jerseroman.github.io/are-we-alone-in-the-universe/paper/methods-222/Paper-v2.22.html) | [Audit record](https://github.com/jerseroman/are-we-alone-in-the-universe/blob/v2.22/docs/VERIFICATION_v2.22.md)
 
-This release brings the changes since v2.18 into the public calculator. It includes the intermediate v2.20, v2.21 and v2.21.1 revisions. Recalculate saved scenarios before comparing them with older results.
+This release brings the changes since v2.18 into the public calculator. Recalculate saved scenarios before comparing them with older results.
 
 ## What changed since v2.18
 

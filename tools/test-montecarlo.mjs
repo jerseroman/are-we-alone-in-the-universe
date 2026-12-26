@@ -129,6 +129,7 @@ function loadCalculator() {
           const el = document.getElementById(key);
           if (el) el.value = String(value);
         }
+        isCHNOPSEnabled = preset.enableCHNOPS === true;
         isComplexLifeEnabled = !!preset.enableComplex;
         isXEnabled = !!preset.enableX;
         return computePlanetsAdvanced(applyAdvancedModules(getInputs()));
@@ -602,9 +603,9 @@ if (pessimistInside || pessimistComparison.warning) {
 }
 
 if (
-  Math.abs(pessimistCase.deterministic - 6.804e-6) <= 1e-18 &&
-  pessimistCase.summary.p500 < 0.0001 &&
-  pessimistCase.summary.mean < 0.001
+  Math.abs(pessimistCase.deterministic - 0.00013608) <= 1e-18 &&
+  Math.abs(pessimistCase.summary.p500 / pessimistCase.deterministic - 1) < 0.1 &&
+  pessimistCase.summary.mean < 2 * pessimistCase.deterministic
 ) {
   pass('Pessimist presetLocal MC stays near the Rare Earth scenario and does not regress to the old high q50/mean values.');
 } else {

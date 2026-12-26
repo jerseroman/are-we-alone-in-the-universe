@@ -93,7 +93,7 @@ try {
       radius: document.getElementById('galaxy-annulus-outer-edge').getAttribute('r'),
       readout: document.getElementById('galaxy-annulus-readout').textContent
     }));
-    if (Number(synced.inner) === 6 && Number(synced.outer) === 11 && Number(synced.radius) === 55 && /6\.0–11\.0 kpc/.test(synced.readout)) {
+    if (Number(synced.inner) === 6 && Number(synced.outer) === 11 && Number(synced.radius) === 55 && /6\.0-11\.0 kpc/.test(synced.readout)) {
       pass(`${width}px: numeric source controls immediately update both sliders, band and readout.`);
     } else fail(`${width}px: numeric controls not synchronized ${JSON.stringify(synced)}.`);
 
@@ -168,7 +168,7 @@ try {
     await page.evaluate(() => loadPreset('kepler'));
     const reset = await page.evaluate(() => ({ readout: document.getElementById('galaxy-annulus-readout').textContent,
       checked: document.getElementById('galaxy-annulus-count').checked, source: getNGHZSource(), count: getEffectiveNGHZ().value }));
-    if (/7\.0–9\.0 kpc/.test(reset.readout) && !reset.checked && reset.source === 'manual_raw_N_GHZ' && reset.count === 1e10) pass(`${width}px: loading a preset resets ring, checkbox and count source together.`);
+    if (/7\.0-9\.0 kpc/.test(reset.readout) && !reset.checked && reset.source === 'manual_raw_N_GHZ' && reset.count === 1e10) pass(`${width}px: loading a preset resets ring, checkbox and count source together.`);
     else fail(`${width}px: reset mismatch ${JSON.stringify(reset)}.`);
     await page.evaluate(() => setTheme('dark'));
     const darkOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

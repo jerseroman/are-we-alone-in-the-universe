@@ -164,7 +164,7 @@ function validateFermiPanelExport(label, html) {
   assertMatches(label, html, /id="fermi-mode-mc"[^>]*class="fermi-toggle-btn active"|class="fermi-toggle-btn active"[^>]*id="fermi-mode-mc"/, 'MC Fermi button starts active');
   assertIncludes(label, html, "let fermiMode = 'mc';");
   assertIncludes(label, html, "renderFermiBox(hasCurrentMc ? 'mc' : 'dt');");
-  assertIncludes(label, html, 'justify-content:flex-start;');
+  assertMatches(label, html, /\.fermi-head\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between;[^}]*flex-wrap:\s*wrap;/, 'Fermi heading and mode controls share a wrapping row');
 }
 
 function checkExtractedScriptSyntax(label, html, keepTemp) {
@@ -231,7 +231,7 @@ function smokeTestShareSeedMetadata() {
       seed: null,
       iterations: 25,
       robustEnvelopeEnabled: false,
-      intervalType: 'q2.5–q97.5 sampled model interval',
+      intervalType: 'q2.5-q97.5 sampled model interval',
       simulationClassLabel: 'Monte Carlo simulation',
       samplingEngineLabel: 'Standard Monte Carlo',
       shortSamplingEngineLabel: 'Standard Monte Carlo',
@@ -242,7 +242,7 @@ function smokeTestShareSeedMetadata() {
       uncertaintyProfileLabel: 'Baseline',
       distanceBasisLabel: 'Standard Monte Carlo q50 count basis',
       fullMethodLine: 'Monte Carlo simulation / Standard Monte Carlo / Log-normal / Independent factors / Custom-input sampled interval',
-      compactMethodBadgeText: 'Standard Monte Carlo · Custom-input sampled interval · Log-normal · Independent factors'
+      compactMethodBadgeText: 'Standard Monte Carlo - Custom-input sampled interval - Log-normal - Independent factors'
     },
     simulationCompleted: false,
     activePreset: 'test-preset',
@@ -331,7 +331,7 @@ function smokeTestShareSeedMetadata() {
   };
   context.window = context;
 
-  vm.runInContext(shareJs, vm.createContext(context), { filename: 'src/share.js' });
+  vm.runInContext(shareJs, vm.createContext(context), { filename: path.join(root, 'src', 'share.js') });
 
   try {
     const noSeedFunction = vm.runInContext('buildJSONExportSnapshot()', context, { filename: 'share-seed-smoke-no-function.js' });

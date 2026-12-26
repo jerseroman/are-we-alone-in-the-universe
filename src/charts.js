@@ -521,57 +521,6 @@ const SENS = {
   }
 };
 
-function getModeEstimate(results, useLogScale) {
-  const n = results.length;
-  const numBins = Math.max(20, Math.ceil(1 + Math.log2(n)) * 3);
-
-  if (useLogScale) {
-    const logVals = results.map(Math.log10);
-    const lMin = logVals[0];
-    const lMax = logVals[logVals.length - 1];
-    const binSz = (lMax - lMin) / numBins || 1;
-    const bins = Array(numBins).fill(0);
-
-    logVals.forEach(v => {
-      const bi = Math.max(0, Math.min(numBins - 1, Math.floor((v - lMin) / binSz)));
-      bins[bi]++;
-    });
-
-    let maxCount = 0;
-    let maxIdx = 0;
-    bins.forEach((count, i) => {
-      if (count > maxCount) {
-        maxCount = count;
-        maxIdx = i;
-      }
-    });
-
-    const center = lMin + (maxIdx + 0.5) * binSz;
-    return Math.pow(10, center);
-  }
-
-  const histMin = results[0];
-  const histMax = results[n - 1];
-  const binSz = (histMax - histMin) / numBins || 1;
-  const bins = Array(numBins).fill(0);
-
-  results.forEach(r => {
-    const bi = Math.max(0, Math.min(numBins - 1, Math.floor((r - histMin) / binSz)));
-    bins[bi]++;
-  });
-
-  let maxCount = 0;
-  let maxIdx = 0;
-  bins.forEach((count, i) => {
-    if (count > maxCount) {
-      maxCount = count;
-      maxIdx = i;
-    }
-  });
-
-  return histMin + (maxIdx + 0.5) * binSz;
-}
-
 function rebuildCharts(results) {
   const n = results.length;
   if (!n || !monteCarloChart || !exceedanceChart) {
@@ -582,45 +531,13 @@ function rebuildCharts(results) {
 
   const outputPlural = getChartOutputPlural();
   const canUseLog = currentScale === 'log' && results.every(v => v > 0);
-  const numBins = Math.max(20, Math.ceil(1 + Math.log2(n)) * 3);
-
-  const histLabels = [];
-  const histData = [];
-
-  if (canUseLog) {
-    const logVals = results.map(Math.log10);
-    const lMin = logVals[0];
-    const lMax = logVals[logVals.length - 1];
-    const binSz = (lMax - lMin) / numBins || 1;
-    const bins = Array(numBins).fill(0);
-
-    logVals.forEach(v => {
-      const bi = Math.max(0, Math.min(numBins - 1, Math.floor((v - lMin) / binSz)));
-      bins[bi]++;
-    });
-
-    bins.forEach((count, i) => {
-      const center = lMin + (i + 0.5) * binSz;
-      histLabels.push('10^' + center.toFixed(1));
-      histData.push(parseFloat(((count / n) * 100).toFixed(2)));
-    });
-  } else {
-    const histMin = results[0];
-    const histMax = results[n - 1];
-    const binSz = (histMax - histMin) / numBins || 1;
-    const bins = Array(numBins).fill(0);
-
-    results.forEach(r => {
-      const bi = Math.max(0, Math.min(numBins - 1, Math.floor((r - histMin) / binSz)));
-      bins[bi]++;
-    });
-
-    bins.forEach((count, i) => {
-      const center = histMin + (i + 0.5) * binSz;
-      histLabels.push(center < 1 ? center.toExponential(1) : Math.round(center).toLocaleString('en-US'));
-      histData.push(parseFloat(((count / n) * 100).toFixed(2)));
-    });
-  }
+  const { bins, centers } = sampleHistogram(results, canUseLog);
+  const histData = bins.map(count => Number((100 * count / n).toFixed(2)));
+  const histLabels = centers.map(center => {
+    if (bins.length === 1) return fmtN(results[0]);
+    if (canUseLog) return '10^' + center.toFixed(1);
+    return center < 1 ? center.toExponential(1) : Math.round(center).toLocaleString('en-US');
+  });
 
   monteCarloChart.updateSeries([{ name: 'Frequency (%)', data: histData }]);
   monteCarloChart.updateOptions(

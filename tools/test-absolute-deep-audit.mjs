@@ -299,6 +299,12 @@ class FakeElement {
   set innerHTML(value) {
     this._innerHTML = String(value ?? '');
     this._textContent = stripHtml(this._innerHTML);
+    // The optional-card initializer inserts its title before the switch label.
+    if (this._innerHTML.includes('toggle-label-text') && this._innerHTML.includes('toggle-box')) {
+      const label = new FakeElement('span');
+      label.setAttribute('class', 'toggle-label-text');
+      this.replaceChildren(label);
+    }
   }
 
   get textContent() {
@@ -388,6 +394,10 @@ class FakeElement {
     if (index === -1) this.children.push(child);
     else this.children.splice(index, 0, child);
     return child;
+  }
+
+  before(child) {
+    this.parentNode?.insertBefore(child, this);
   }
 
   prepend(child) {
@@ -1069,7 +1079,7 @@ function independentProductFromPreset(presetKey) {
   const preset = SCIENTIFIC_PRESETS[presetKey];
   return SCIENTIFIC_PARAMETER_ORDER.reduce((product, id) => {
     if (id === 'f_H2O' && preset.enableH2O === false) return product;
-    if (id === 'f_CHNOPS' && preset.enableCHNOPS === false) return product;
+    if (id === 'f_CHNOPS' && preset.enableCHNOPS !== true) return product;
     if (id === 'f_complex_life' && !preset.enableComplex) return product;
     if (id === 'f_x' && !preset.enableX) return product;
     return product * preset.values[id];
@@ -1832,7 +1842,7 @@ await section('Export Share History', () => {
   const mc = runSeededMc(h, { samples: 64, seed: 202618, mcMode: 'presetLocal' });
   h.calculateDistanceToNearestPlanet();
   const json = h.buildJSONExportSnapshot();
-  assert(json && json.version === '2.22', 'JSON export contains version', json);
+  assert(json && json.version === '2.22.2', 'JSON export contains version', json);
   assert(json.preset === 'kepler', 'JSON export contains active preset', json);
   assert(json.scenario_state && json.scenario_state.state === 'preset', 'JSON export contains clean scenario state', json.scenario_state);
   assertRelApproxEqual(json.results.deterministic, h.getRuntimeSnapshot().deterministicPlanets, 1e-15, 'JSON deterministic equals current UI state');

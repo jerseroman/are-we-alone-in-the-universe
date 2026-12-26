@@ -131,6 +131,7 @@ function loadCalculator() {
           const el = document.getElementById(key);
           if (el) el.value = String(value);
         }
+        isCHNOPSEnabled = preset.enableCHNOPS === true;
         isComplexLifeEnabled = !!preset.enableComplex;
         isXEnabled = !!preset.enableX;
         return computePlanetsAdvanced(applyAdvancedModules(getInputs()));

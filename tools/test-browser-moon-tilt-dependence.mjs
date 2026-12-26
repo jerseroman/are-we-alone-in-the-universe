@@ -195,7 +195,7 @@ try {
     document.getElementById('showHistory').click();
     return document.querySelector('#history-body tr:first-child td:nth-child(2)')?.textContent || '';
   });
-  if (historyLabel.includes('Moon–tilt dependence: 50% assumed')) {
+  if (historyLabel.includes('Moon-tilt dependence: 50% assumed')) {
     pass('The saved run visibly labels its moon–tilt assumption in local history.');
   } else fail(`History scenario label omits the assumption: ${historyLabel}.`);
 

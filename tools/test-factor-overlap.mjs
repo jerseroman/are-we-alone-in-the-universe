@@ -128,6 +128,7 @@ const codesOf = api => api.findings().map(f => f.code);
 // How to neutralize the redundant term of each rule in the real inputs.
 const NEUTRALIZERS = {
   OVERLAP_ROCKY_SIZE: api => api.setValue('f_size', 1),
+  OVERLAP_ROCKY_CHNOPS: api => api.setValue('f_CHNOPS', 1),
   OVERLAP_MOON_TILT: api => api.setValue('f_lunar_stability', 1),
   OVERLAP_HOST_LOCK_ROTATION: api => api.setValue('adv_w_M_lock', 1),
   OVERLAP_HOST_ACTIVITY_XUV: api => ['G', 'K', 'M'].forEach(t => api.setValue(`adv_w_${t}_act`, 1)),
@@ -158,9 +159,14 @@ const SCENARIOS = [
     expect: ['OVERLAP_HOST_ACTIVITY_XUV', 'OVERLAP_XUV_MAGNETOSPHERE']
   },
   {
-    name: 'radial GHZ + radiation',
-    setup: api => { api.setModule('radialGHZ', true); api.setModule('radiation', true); },
-    expect: ['OVERLAP_RADIAL_GHZ_RADIATION', 'OVERLAP_RADIAL_GHZ_CHNOPS']
+    name: 'manual GHZ with optional planetary bioavailability',
+    setup: api => api.setFilter('f_CHNOPS', true),
+    expect: ['OVERLAP_ROCKY_CHNOPS']
+  },
+  {
+    name: 'radial GHZ + radiation + planetary bioavailability',
+    setup: api => { api.setModule('radialGHZ', true); api.setModule('radiation', true); api.setFilter('f_CHNOPS', true); },
+    expect: ['OVERLAP_RADIAL_GHZ_RADIATION', 'OVERLAP_RADIAL_GHZ_CHNOPS', 'OVERLAP_ROCKY_CHNOPS']
   },
   {
     name: 'atmospheric retention',
@@ -368,6 +374,7 @@ for (const scenario of SCENARIOS) {
 {
   const radialCodes = ['OVERLAP_RADIAL_GHZ_RADIATION', 'OVERLAP_RADIAL_GHZ_CHNOPS'];
   const api = loadCalculator();
+  api.setFilter('f_CHNOPS', true);
   api.setGalaxyMode('radial');
   api.setModule('radiation', true);
   const galaxyOnlyCount = api.count();
@@ -462,7 +469,7 @@ for (const scenario of SCENARIOS) {
 
   const calibration = api.evidence().find(f => f.code === 'CALIBRATION_OCCURRENCE_VS_ETA_EARTH');
   if (calibration && !/below/.test(calibration.explanation)) fail('Calibration finding should report the factorized occurrence as below η⊕.');
-  if (!calibration?.explanation.includes('0.37–0.6 planets per star for the conservative HZ') ||
+  if (!calibration?.explanation.includes('0.37-0.6 planets per star for the conservative HZ') ||
       !calibration.explanation.includes('not a confidence interval') || /direct mode/i.test(calibration.fixText)) {
     fail('Compare only like HZ scenarios, with explicit limitations and no retired direct-mode suggestion.');
   }

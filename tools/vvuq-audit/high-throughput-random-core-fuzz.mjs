@@ -187,6 +187,7 @@ function oracleCase(index, inp, actual) {
       parameter_order: parameterOrder,
       values,
       enable_complex: inp.f_complex_life !== 1,
+      enable_chnops: inp.f_CHNOPS !== 1,
       enable_x: inp.f_x !== 1,
       occurrence: { mode: 'factorized' }
     },

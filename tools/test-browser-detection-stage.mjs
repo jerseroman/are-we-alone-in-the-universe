@@ -136,9 +136,9 @@ try {
       geometryAgreement.geometry?.boundarySource === 'milky_way_radial_boundaries' &&
       close(geometryAgreement.geometry?.innerKpc, 7) &&
       close(geometryAgreement.geometry?.outerKpc, 9) &&
-      /radial annulus 7\.00–9\.00 kpc \(defaults 7–9\)/.test(geometryAgreement.quickGeometry) &&
+      /radial annulus 7\.00-9\.00 kpc \(defaults 7-9\)/.test(geometryAgreement.quickGeometry) &&
       /Milky Way radial GHZ reference boundaries/.test(geometryAgreement.diagramSource) &&
-      /Detection uses 7\.0–9\.0 kpc \(Milky Way radial GHZ reference boundaries\)/.test(geometryAgreement.distanceNote) &&
+      /Detection uses 7\.0-9\.0 kpc \(Milky Way radial GHZ reference boundaries\)/.test(geometryAgreement.distanceNote) &&
       close(s.detection.probability_at_least_one_signal_arriving_pct, 34.69354045209286) &&
       geometryAgreement.consoleExact && geometryAgreement.panelExact &&
       geometryAgreement.diagramPct === `${(100 * geometryAgreement.coreFraction).toFixed(1)}%` &&
@@ -170,7 +170,7 @@ try {
       editedAnnulus.detection.boundarySource === 'milky_way_radial_boundaries' &&
       editedAnnulus.detection.innerKpc === 6 && editedAnnulus.detection.outerKpc === 10 &&
       editedAnnulus.radial.innerKpc === 6 && editedAnnulus.radial.outerKpc === 10 &&
-      /radial annulus 6\.00–10\.00 kpc \(defaults 7–9\)/.test(editedAnnulus.quickText)) {
+      /radial annulus 6\.00-10\.00 kpc \(defaults 7-9\)/.test(editedAnnulus.quickText)) {
     pass('Edited MW radial boundaries also define detection when the integrator is off; the quick summary reports the current 6–10 kpc annulus rather than claiming it is always 7–9.');
   } else {
     fail(`Edited MW detection boundaries are inconsistent: ${JSON.stringify(editedAnnulus)}.`);
@@ -196,7 +196,7 @@ try {
       quickText: document.getElementById('detection-quick-result')?.textContent || '',
       expectedSelectedDisplay: fmtPct(selected.p_detect_pct),
       expectedMixedDisplay: mixed ? fmtPct(100 * mixed.p_at_least_one_mc_mixture) : null,
-      expectedRangeDisplay: fmtPct(100 * q025.probability) + '–' + fmtPct(100 * q975.probability),
+      expectedRangeDisplay: fmtPct(100 * q025.probability) + '-' + fmtPct(100 * q975.probability),
       cardText: card?.textContent || '',
       expectedSelectedLabel: getDetectionPanelBasis().label
     };

@@ -40,6 +40,40 @@ try {
   assert.equal(base.data.denominator.stars, 2e11);
   assert.equal(base.data.available, true);
   assert.equal(await editor.inputValue(), '200000000000');
+  const expansions = output.locator('.universe-count-expanded');
+  const checkRanges = async (rows, stacked) => {
+    const layout = await output.locator('.universe-endpoints').evaluateAll(groups => groups.map(group => {
+      const positions = [...group.querySelectorAll('dd')].map(el => el.getBoundingClientRect());
+      const underneath = [...group.querySelectorAll('.universe-count-expanded')].every(el =>
+        el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom - 1);
+      return { stacked: positions[1].top > positions[0].bottom, underneath, fits: group.scrollWidth <= group.clientWidth + 1 };
+    }));
+    assert.deepEqual(layout, Array.from({ length: rows }, () => ({ stacked, underneath: true, fits: true })));
+  };
+  assert.equal(await expansions.count(), 4, 'MC shows the median and the combined endpoints in both notations');
+  await checkRanges(2, false);
+  const plain = await output.evaluate(el => el.cloneNode(true).innerText);
+  assert.match(plain, /Central estimate: Monte Carlo median \(q50\)\nLower: .*\nUpper: .*\nCombined span:/);
+  assert.match(plain, /This combined span is not a 95% confidence interval\./);
+  const examples = await page.evaluate(() => {
+    const render = (min, max) => {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = buildUniverseScaleResult({ ...getUniverseScaleBasis('dt'), scale: { min, max } });
+      return [...wrapper.querySelectorAll('.bold-number')].map(el => el.innerHTML);
+    };
+    return {
+      rounded: render(2.86491e16, 2.86491e18),
+      rollover: render(9.9999e21, 1.15331e24),
+      small: render(0, 0.00029)
+    };
+  });
+  assert.match(examples.rounded[0], /2\.86 × 10<sup>16<\/sup>.*\(≈ 28,600,000,000,000,000\)/);
+  assert.match(examples.rounded[1], /2\.86 × 10<sup>18<\/sup>.*\(≈ 2,860,000,000,000,000,000\)/);
+  assert.match(examples.rollover[0], /1\.00 × 10<sup>22<\/sup>.*\(≈ 10,000,000,000,000,000,000,000\)/);
+  assert.match(examples.rollover[1], /1\.15 × 10<sup>24<\/sup>.*\(≈ 1,150,000,000,000,000,000,000,000\)/);
+  assert.equal(examples.small[0], '0');
+  assert.match(examples.small[1], /2\.90 × 10<sup>-4<\/sup>/);
+  assert.doesNotMatch(examples.small[1], /universe-count-expanded/);
   await editor.fill('400000000000');
   const next = await read();
   assert.deepEqual(next.draws, base.draws);
@@ -54,6 +88,10 @@ try {
   assert.ok(await editor.evaluate(el => document.activeElement === el));
   await page.locator('#fermi-mode-dt').click();
   assert.equal((await read()).data.perStarYield, 0.0015);
+  await checkRanges(1, false);
+  assert.deepEqual(await expansions.allTextContents(), [
+    '(≈ 15,000,000,000,000,000,000)', '(≈ 1,500,000,000,000,000,000,000)'
+  ]);
   await page.locator('#fermi-mode-mc').click();
   for (const draft of ['', '0', '999', '1e31']) {
     await editor.fill(draft);
@@ -99,6 +137,7 @@ try {
   await page.locator('#universe-denominator').selectOption('auto');
   await page.setViewportSize({ width: 390, height: 844 });
   await run();
+  await checkRanges(2, true);
   assert.equal(await editor.inputValue(), '300000000000');
   assert.ok(await editor.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

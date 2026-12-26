@@ -93,8 +93,8 @@ const ADV_CONTROL_DEFAULTS = {
   adv_P_rocky_max: 0.25,
   adv_N_total_stars: 200000000000,
   adv_scale_length: 2.6,
-  adv_ghz_inner: 4.0,
-  adv_ghz_outer: 13.0,
+  adv_ghz_inner: 7.0,
+  adv_ghz_outer: 9.0,
   adv_met_thresh: -1.0,
   adv_radial_bins: 100,
   adv_f_xuv: 0.60,
@@ -582,6 +582,9 @@ function loadCalculator() {
       getInputs,
       getEffectiveNGHZ,
       getNGHZSource,
+      getPopulationInputError,
+      getGalacticDensityConfigurationError,
+      getCurrentDeterministicPlanets,
       resolveInputsForCalculation,
       applyAdvancedModules,
       computePlanetsAdvanced,
@@ -682,7 +685,7 @@ function loadCalculator() {
           if (el) el.value = String(value);
         }
         isH2OEnabled = preset.enableH2O !== false;
-        isCHNOPSEnabled = preset.enableCHNOPS !== false;
+        isCHNOPSEnabled = preset.enableCHNOPS === true;
         isComplexLifeEnabled = !!preset.enableComplex;
         isXEnabled = !!preset.enableX;
       },
@@ -708,7 +711,7 @@ function loadCalculator() {
         el.checked = !!value;
       },
       renderDeterministicGui(expectedDeterministic = null) {
-        calculateDeterministic();
+        if (calculateDeterministic() === null) throw new Error('Valid deterministic input was blocked.');
         const el = document.getElementById('deterministicResult');
         const deterministic = Number.isFinite(expectedDeterministic)
           ? expectedDeterministic
@@ -782,6 +785,61 @@ function loadCalculator() {
   );
 
   return { api: context.__RANDOM_FUZZ_EXPORTS__, elements };
+}
+
+// A rejected edit is not a numeric result. Exercise both public validation
+// paths before correcting only the out-of-domain test field, then still run
+// the normal deterministic, GUI and oracle checks on the recovered state.
+function checkRejections(api, elements, edgeSweep) {
+  const corrections = [];
+  const read = id => Number.parseFloat(api.getValue(id));
+  const invalid = id => {
+    const el = elements.get(id);
+    const value = read(id);
+    return !Number.isFinite(value) || value < Number(el.attributes.min ?? -Infinity) ||
+      value > Number(el.attributes.max ?? Infinity);
+  };
+  while (true) {
+    const geometry = api.getGalacticDensityConfigurationError();
+    const population = api.getPopulationInputError();
+    const source = api.getNGHZSource();
+    const outer = Math.max(read('adv_ghz_inner'), read('adv_ghz_outer'));
+    const needsDisk = source === 'radial_ghz_integrator' && api.getGalaxySettings().enabled &&
+      read('galaxy-diameter') / (2 * 3261.56) + 1e-12 < outer;
+    if (!geometry && !population) {
+      if (needsDisk) throw new Error('Invalid radial annulus was not rejected.');
+      return corrections;
+    }
+
+    let id, replacement;
+    if (geometry && edgeSweep && source === 'simple_galaxy_scaling' && read('galaxy-total-stars') < 1) {
+      id = 'galaxy-total-stars';
+      replacement = 1;
+    } else if (geometry && edgeSweep &&
+      (id = ['adv_ghz_inner', 'adv_ghz_outer', 'adv_scale_length', 'adv_met_thresh'].find(invalid))) {
+      replacement = ADV_CONTROL_DEFAULTS[id];
+    } else if (geometry && edgeSweep && read('adv_ghz_inner') === read('adv_ghz_outer')) {
+      id = 'adv_ghz_outer';
+      replacement = read('adv_ghz_inner') + 1;
+    } else if (geometry && needsDisk) {
+      id = 'galaxy-diameter';
+      replacement = Math.ceil(2 * outer * 3261.56);
+    } else if (!geometry && edgeSweep && population?.id && invalid(population.id)) {
+      id = population.id;
+      replacement = PARAMETER_MAP[id]?.central ?? ADV_CONTROL_DEFAULTS[id];
+    }
+    if (!id || !Number.isFinite(replacement) || corrections.some(c => c.id === id)) {
+      throw new Error('Unexpected input rejection: ' + (geometry || population?.text));
+    }
+    const before = elements.get('deterministicResult').innerHTML;
+    if (api.calculateDeterministic() !== null || api.getCurrentDeterministicPlanets() !== null ||
+        api.monteCarloCalculate({ samples: 8, seed: 1, updateUi: false }) !== null ||
+        elements.get('deterministicResult').innerHTML !== before) {
+      throw new Error('Invalid edit produced a result: ' + id);
+    }
+    corrections.push({ id, rejected: api.getValue(id), reason: geometry || population.text, replacement });
+    api.setValue(id, replacement);
+  }
 }
 
 function setSaneBounds(api, id, central, rng) {
@@ -1093,12 +1151,13 @@ export async function runRandomUiOracleFuzz(outDir, options = {}) {
   const replayTraceFile = path.join(outDir, 'random-ui-replay-trace.jsonl');
   const startedAt = new Date();
   const python = await findPython();
-  const { api } = loadCalculator();
+  const { api, elements } = loadCalculator();
   api.resetAdvancedModules();
 
   const counters = {
     steps: 0,
     deterministic_checks: 0,
+    rejected_input_checks: 0,
     gui_deterministic_checks: 0,
     gui_deterministic_failures: 0,
     full_gui_checks: 0,
@@ -1141,6 +1200,11 @@ export async function runRandomUiOracleFuzz(outDir, options = {}) {
     try {
       action = applyScriptedAuditAction(api, rng, counters.steps, { edgeSweep: !!options.edgeSweep });
       counters.action_counts[action.type] = (counters.action_counts[action.type] || 0) + 1;
+      const corrections = checkRejections(api, elements, !!options.edgeSweep);
+      if (corrections.length) {
+        action.corrections = corrections;
+        counters.rejected_input_checks += corrections.length;
+      }
 
       const resolved = api.resolvedCase();
       counters.deterministic_checks += 1;
@@ -1357,6 +1421,7 @@ export async function runRandomUiOracleFuzz(outDir, options = {}) {
     `Edge sweep: ${summary.edge_sweep}`,
     `Steps: ${summary.steps}`,
     `Deterministic checks: ${summary.deterministic_checks}`,
+    `Invalid input rejection checks: ${summary.rejected_input_checks}`,
     `GUI deterministic checks: ${summary.gui_deterministic_checks}`,
     `GUI deterministic failures: ${summary.gui_deterministic_failures}`,
     `Full GUI checks: ${summary.full_gui_checks}`,

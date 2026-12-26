@@ -1,6 +1,6 @@
 # Signal Arrival Scenario: Mathematical Method
 
-_Updated in v2.20. This is a conditional model, not a SETI survey forecast._
+_Updated in v2.22. This is a conditional model, not a SETI survey forecast._
 
 ## Quantity being estimated
 

@@ -17,10 +17,8 @@ const DEFAULT_GLOBS = [
   'index.html',
   '404.html',
   'RELEASE_NOTES_v2.18.md',
-  'RELEASE_NOTES_v2.20.md',
-  'RELEASE_NOTES_v2.21.md',
-  'RELEASE_NOTES_v2.21.1.md',
-  'RELEASE_NOTES_v2.22.md'
+  'RELEASE_NOTES_v2.22.md',
+  'RELEASE_NOTES_v2.22.2.md'
 ];
 
 const TEXT_EXTENSIONS = new Set(['.js', '.mjs', '.html', '.md', '.cff', '.json', '.css']);

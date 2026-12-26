@@ -78,7 +78,7 @@ try {
     disk.checked = selected;
     return { outside, lowCount, projection };
   });
-  if (/outside the 7\.0–9\.0 kpc annulus/.test(visibleNotes.outside) &&
+  if (/outside the 7\.0-9\.0 kpc annulus/.test(visibleNotes.outside) &&
     /uniform disk.*thick/.test(visibleNotes.outside) &&
     /projected 2D separation/.test(visibleNotes.projection) &&
     /P\(at least one\)/.test(visibleNotes.lowCount) &&

@@ -78,6 +78,7 @@ export async function runCoverageThresholdAudit(outDir, options = {}) {
     'test:all'
   ];
   const result = await runCommand(c8, command, { timeoutMs: Number(options.timeoutMs || 360000) });
+  await writeText(path.join(outDir, 'coverage-test.log'), result.stdout + '\n' + result.stderr);
   const summaryFile = path.join(reportsDir, 'coverage-summary.json');
   const coverage = fs.existsSync(summaryFile) ? await readJson(summaryFile) : { total: {} };
   const thresholds = { ...DEFAULT_THRESHOLDS };
@@ -88,6 +89,10 @@ export async function runCoverageThresholdAudit(outDir, options = {}) {
     return row || { file, missing: true, statements: 0, branches: 0, functions: 0, lines: 0 };
   });
   const missingCritical = criticalFiles.filter(item => item.missing);
+  const core = criticalFiles.find(item => item.file === 'src/calculator-core.js');
+  const coreLines = { file: core.file, pct: core.missing ? null : core.lines, threshold: thresholds.lines,
+    status: !core.missing && core.lines >= thresholds.lines && result.status === 'PASS' ? 'PASS' : 'FAIL' };
+  if (coreLines.status !== 'PASS') failures.push({ scope: core.file, metric: 'lines', pct: coreLines.pct, threshold: thresholds.lines });
 
   const status = result.status === 'FAIL'
     ? 'FAIL'
@@ -107,6 +112,7 @@ export async function runCoverageThresholdAudit(outDir, options = {}) {
       lines: metricPct(coverage.total, 'lines')
     },
     threshold_failures: failures,
+    core_line_target: coreLines,
     critical_files: criticalFiles,
     weakest_files_by_line_coverage: rows.slice(0, 15),
     reports_dir: reportsDir
@@ -120,6 +126,9 @@ export async function runCoverageThresholdAudit(outDir, options = {}) {
     '',
     `Command: \`${summary.command}\``,
     '',
+    `Core line target: **${coreLines.status}** (${core.missing ? 'not measured' : coreLines.pct + '%'} vs ${coreLines.threshold}%).`,
+    'Totals below include the test tools and scripts attributed by Node. These figures are not a browser coverage measurement.',
+    '',
     '| Metric | Actual | Threshold |',
     '| --- | ---: | ---: |',
     ...Object.entries(thresholds).map(([metric, threshold]) => `| ${metric} | ${summary.total[metric]}% | ${threshold}% |`),
@@ -128,7 +137,8 @@ export async function runCoverageThresholdAudit(outDir, options = {}) {
     '',
     '| File | Statements | Branches | Functions | Lines |',
     '| --- | ---: | ---: | ---: | ---: |',
-    ...criticalFiles.map(row => `| ${row.file} | ${row.statements}% | ${row.branches}% | ${row.functions}% | ${row.lines}% |`),
+    ...criticalFiles.map(row => row.missing ? `| ${row.file} | missing | missing | missing | missing |` :
+      `| ${row.file} | ${row.statements}% | ${row.branches}% | ${row.functions}% | ${row.lines}% |`),
     '',
     '## Weakest Files By Line Coverage',
     '',

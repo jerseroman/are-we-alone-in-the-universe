@@ -77,6 +77,20 @@ function hasUsableDeterministicCalculation() {
     Number.isFinite(deterministicPlanets);
 }
 
+// All result exports share the population gate. The event handlers normally
+// invalidate obsolete runs; also reject programmatic edits without an event.
+function getPopulationExportError() {
+  const invalid = getPopulationInputError()?.text || getGalacticDensityConfigurationError();
+  if (invalid) return invalid;
+  const saved = hasUsableDeterministicCalculation()
+    ? deterministicPlanets : lastMonteCarloRunMetadata?.deterministic;
+  if (Number.isFinite(saved) && typeof getCurrentDeterministicPlanets === 'function' &&
+      saved !== getCurrentDeterministicPlanets()) {
+    return 'The saved result no longer matches the current inputs. Choose Calculate again.';
+  }
+  return null;
+}
+
 function getJSONDetectionBasis() {
   if (typeof getDetectionPanelBasis === 'function') {
     return getDetectionPanelBasis();
@@ -222,7 +236,7 @@ function updateShareButtons() {
 function workspaceFields() {
   return Array.from(document.querySelectorAll('input[id],select[id]')).filter(el =>
     ['number', 'checkbox', 'select-one'].includes(el.type) &&
-    !el.matches('[data-workspace-only],[data-galaxy-annulus-control],[data-galaxy-diagnostic-control],[data-moon-tilt-dependence],#monteCarloChartFormat')
+    !el.matches('[data-workspace-only],[data-galaxy-annulus-control],[data-moon-tilt-dependence],#monteCarloChartFormat')
   );
 }
 
@@ -236,22 +250,24 @@ function captureWorkspaceSettings() {
     controls['monte-carlo-seed-mode'] = 'fixed';
   }
   const draftFields = fields.filter(el => el.type === 'number' &&
-    ((controls[el.id] === '' && el.id !== 'monte-carlo-seed') ||
+    ((controls[el.id] === '' && el.id !== 'monte-carlo-seed' && !el.hasAttribute('data-galaxy-diagnostic-control')) ||
       (isIndependentDraftField(el.id) && (el.validity.rangeUnderflow || el.validity.rangeOverflow))))
     .map(el => el.id);
   return {
     version: 2, scenario: scenario.state, preset: scenario.originPreset || activePreset, overlay: astronomyOverrideMode,
-    controls, draftFields, filters: getResearchFilterState(),
+    controls, draftFields, filters: getResearchFilterState(), fermiMode: pendingFermiMode ?? fermiMode,
     calibrationChoices: Object.fromEntries(cardCalibrationState),
     modules: Object.fromEntries(Object.entries(ADV.modules).map(([key, m]) => [key, !!m.enabled])),
     dependence: getMoonTiltDependencePercent(), customGalaxy: isGalaxySettingsEnabled,
+    confirmedOverlaps: currentOverlapDecisions(),
     scaling: galaxyScalingMode, source: selectedGalacticDataSource, profile: appliedGalacticDensitySource,
     galaxyGhzFractionTouched, overlayBaseline: scenarioFactorizedBaseline
   };
 }
 
 function isIndependentDraftField(id) {
-  return ['detection-L', 'detection-H', 'detection-f_tx', 'universe-total-stars'].includes(id);
+  return ['detection-L', 'detection-H', 'detection-f_tx', 'universe-total-stars',
+    'galaxy-normalization-low', 'galaxy-normalization-high'].includes(id);
 }
 
 // Validate the full input without touching live controls. Use the same
@@ -275,6 +291,12 @@ function validateWorkspaceSettings(state) {
   if (!Object.hasOwn(state.controls, 'mc-replicate-precision') && byId('mc-replicate-precision')) {
     state = { ...state, controls: { ...state.controls, 'mc-replicate-precision': false } };
   }
+  // Diagnostic bounds were optional and not serialized before 2.22.2. Blank
+  // means no sensitivity interval; never inherit it from another workspace.
+  state = { ...state, controls: {
+    'galaxy-normalization-low': '', 'galaxy-normalization-high': '', ...state.controls
+  } };
+  check(state.fermiMode === undefined || ['mc', 'dt'].includes(state.fermiMode), 'Fermi mode');
   check(state.galaxyGhzFractionTouched === undefined || typeof state.galaxyGhzFractionTouched === 'boolean', 'Galaxy X fraction origin');
   check(typeof state.preset === 'string' && (state.preset === 'custom' || Object.hasOwn(PRESETS, state.preset)), 'preset');
   check([null, 'pre', 'post'].includes(state.overlay), 'overlay');
@@ -282,6 +304,17 @@ function validateWorkspaceSettings(state) {
   check([null,'gaia','vvv','twomass','apogee'].includes(state.source) &&
     (state.profile === null || (typeof state.profile === 'string' && globalThis.GalacticDensityProfiles?.getProfile(state.profile))), 'source');
   check(state.dependence === null || (Number.isFinite(state.dependence) && state.dependence >= 0 && state.dependence <= 100), 'dependence');
+  if (state.confirmedOverlaps !== undefined) {
+    const codes = state.confirmedOverlaps;
+    check(Array.isArray(codes) && codes.length <= Object.keys(OVERLAP_REVIEW_OPTIONS).length, 'overlap choices');
+    const targets = new Set();
+    for (const code of codes) {
+      check(typeof code === 'string' && Object.hasOwn(OVERLAP_REVIEW_OPTIONS, code), 'overlap choice');
+      const { omit, joint } = OVERLAP_REVIEW_OPTIONS[code];
+      check(!targets.has(omit || joint) && (omit ? state.filters[omit] === false : state.modules[joint] === true), 'overlap selection');
+      targets.add(omit || joint);
+    }
+  }
   const fields = workspaceFields();
   const filters = Object.keys(getResearchFilterState());
   const modules = Object.keys(ADV.modules);
@@ -299,7 +332,7 @@ function validateWorkspaceSettings(state) {
     else if (el.id !== 'monte-carlo-seed' || v !== '' || state.controls['monte-carlo-seed-mode'] !== 'random') {
       // Drafts can preserve an explicit empty string, never a missing field.
       // Signal and Universe controls can block their own output independently.
-      if (v === '' && drafts.includes(el.id)) continue;
+      if (v === '' && (drafts.includes(el.id) || el.hasAttribute('data-galaxy-diagnostic-control'))) continue;
       const independentDraft = drafts.includes(el.id) && isIndependentDraftField(el.id);
       const legacyZero = el.id === 'galaxy-total-stars' && v === '0' && !(state.customGalaxy && state.scaling === 'simple');
       check(typeof v === 'string' && v.length <= 64 && /^-?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(v) &&
@@ -355,6 +388,7 @@ function restoreWorkspaceSettings(snapshot) {
   // fraction on the next radial → simple transition rather than replacing it.
   galaxyGhzFractionTouched = state.galaxyGhzFractionTouched ?? state.customGalaxy;
   setMoonTiltDependencePercent(state.dependence);
+  for (const code of state.confirmedOverlaps || []) confirmedOverlaps.add(code);
   if (choices) filters.forEach(id => {
     const { selection, origin } = choices[id];
     cardCalibrationState.set(id, { selection, origin });
@@ -368,6 +402,8 @@ function restoreWorkspaceSettings(snapshot) {
   syncResearchFilterUi();
   syncDetectionPresetUi();
   updateMonteCarloSeedControlState();
+  pendingFermiMode = state.fermiMode ?? 'mc';
+  fermiMode = pendingFermiMode;
   invalidateResultsOnly();
   refreshAdvancedInlineNotes();
   refreshRadialDistanceGeometryUi();
@@ -394,6 +430,7 @@ function buildSamplingDiagnosticsForExport(run) {
 
 function buildJSONExportSnapshot() {
   const params = buildParameterExportSnapshot();
+  const populationError = getPopulationExportError();
 
   const detectionBasis = getJSONDetectionBasis();
   const detectionSnapshot = simulationCompleted ? computeDetectionFilter(detectionBasis.count) : null;
@@ -446,9 +483,9 @@ function buildJSONExportSnapshot() {
 
   const snap = {
     calculator: 'Are We Alone in the Universe? Earth-like Planet Calculator',
-    version: '2.22',
+    version: '2.22.2',
     export_schema_version: 3,
-    population_input_error: getPopulationInputError()?.text || getGalacticDensityConfigurationError() || null,
+    population_input_error: populationError,
     workspace: typeof globalThis.document?.querySelectorAll === 'function' && typeof scenarioFactorizedBaseline !== 'undefined' && byId('workspace-import')?.type === 'file' ? captureWorkspaceSettings() : null,
     result_semantics: getShareOutputSemantics(),
     population_scope: typeof getPopulationScope === 'function' ? getPopulationScope() : null,
@@ -476,6 +513,7 @@ function buildJSONExportSnapshot() {
     occurrence_model: buildOccurrenceExportSnapshot(resolvedModelState),
     ...buildSamplingDiagnosticsForExport(mcState === 'current' ? _mcMeta : null),
     overlap_scenarios: {
+      review: typeof getOverlapReviewData === 'function' ? getOverlapReviewData() : [],
       moon_tilt: resolvedModelState.moonTiltDependence || null
     },
     ui_state: {
@@ -530,14 +568,14 @@ function buildJSONExportSnapshot() {
     // R0, the GHZ boundaries, disk scale length and metallicity threshold: always visible and
     // used by the distance geometry (and Milky Way detection). Either the advanced radial module
     // or Galaxy X radial scaling can make the radial integrator the source of the available
-    // N_GHZ value. The research filter independently decides whether that value enters the
-    // equation; distinguish those two states even when the filter is switched off.
+    // N_GHZ value. The advanced module supplies its own stellar scale even
+    // when the base card is off; Galaxy X radial scaling alone does not.
     shared_radial_geometry: {
       controls: serializeControlTree('distance-geometry-controls'),
       radial_module_enabled: !!(ADV.enabled && ADV.modules.radialGHZ.enabled),
       count_source: getNGHZSource(),
       affects_N_GHZ: getNGHZSource() === 'radial_ghz_integrator',
-      research_filter_enabled: resolvedModelState.N_GHZ_source !== 'excluded_research_filter',
+      research_filter_enabled: resolvedModelState.enabledResearchFilters?.N_GHZ ?? false,
       equation_count_source: resolvedModelState.N_GHZ_source,
       affects_result_count: resolvedModelState.N_GHZ_source === 'radial_ghz_integrator'
     },
@@ -631,7 +669,7 @@ function buildJSONExportSnapshot() {
       staleState
     },
     results: {
-      deterministic: deterministicForExport,
+      deterministic: populationError ? null : deterministicForExport,
       mc_median_q50: simulationCompleted ? mcMedianQ50 : null,
       mc_mean: simulationCompleted ? mcArithmeticMean : null,
       mc_arithmetic_mean: simulationCompleted ? mcArithmeticMean : null,
@@ -1048,12 +1086,12 @@ function runAstronomySourceTests() {
         `pre=${ariaPressed('bayes-pre')} post=${ariaPressed('bayes-post')} eta=${ariaPressed('bayes-eta')}`);
     });
 
-    // T2: loading High-End (optimist) does not mark bayes-post active, and returns ~30,086,211.
+    // T2: loading High-End (optimist) does not mark bayes-post active, and returns ~60,172,421.
     loadPreset('optimist');
     assert('T2 High-End does not mark bayes-post active', ariaPressed('bayes-post') === 'false', `got ${ariaPressed('bayes-post')}`);
     assert('T2 High-End occurrence mode is factorized', getActiveOccurrenceMode() === 'factorized', `got ${getActiveOccurrenceMode()}`);
     const highEndN = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
-    assert('T12 High-End alone ~= 30,086,211', Math.abs(highEndN - 30086210.7) < 1, `got ${highEndN}`);
+    assert('T12 High-End alone ~= 60,172,421', Math.abs(highEndN - 60172421.4) < 1, `got ${highEndN}`);
 
     // T7: scenario-only High-End export never says post.
     const highEndSnap = getAstronomyPriorExportSnapshot();
@@ -1076,7 +1114,7 @@ function runAstronomySourceTests() {
       Math.abs(rawNumber('f_composition') - 0.20) < 1e-9 && Math.abs(rawNumber('f_orbit') - 0.18) < 1e-9,
       `f_comp=${rawNumber('f_composition')} f_orbit=${rawNumber('f_orbit')}`);
     const highEndPre = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
-    assert('T12 High-End + Conservative Kepler-era overlay ~= 14,736,103', Math.abs(highEndPre - 14736103.2) < 2, `got ${highEndPre}`);
+    assert('T12 High-End + Conservative Kepler-era overlay ~= 29,472,206', Math.abs(highEndPre - 29472206.4) < 2, `got ${highEndPre}`);
 
     // T3b Updated Kepler/Gaia overlay applied after Conservative (host fields still preserved).
     setBayesian('post');
@@ -1091,7 +1129,7 @@ function runAstronomySourceTests() {
       Math.abs(rawNumber('f_composition') - 0.25) < 1e-9 && Math.abs(rawNumber('f_orbit') - 0.21) < 1e-9,
       `f_comp=${rawNumber('f_composition')} f_orbit=${rawNumber('f_orbit')}`);
     const highEndPost = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
-    assert('T12 High-End + Updated Kepler/Gaia overlay (after Conservative) ~= 21,490,151', Math.abs(highEndPost - 21490150.5) < 2, `got ${highEndPost}`);
+    assert('T12 High-End + Updated Kepler/Gaia overlay (after Conservative) ~= 42,980,301', Math.abs(highEndPost - 42980301) < 2, `got ${highEndPost}`);
 
     // T3c overlay export metadata describes an occurrence overlay, not a full astronomy-block override.
     const postSnap = getAstronomyPriorExportSnapshot();
@@ -1184,15 +1222,15 @@ function runAstronomySourceTests() {
       t14Snap.eta_earth_bryson === undefined && !('replaced_factorized_terms' in t14Snap),
       `overlay=${t14Snap.occurrence_overlay_mode} mode=${t14Snap.occurrence_mode} eta=${t14Snap.eta_earth_bryson}`);
 
-    // T14c: High-End regression survives a Bryson detour (still 14.7M / 21.5M).
+    // T14c: restoring the factorized overlays also restores the new opt-in baseline.
     loadPreset('optimist');
     setBayesian('bryson_eta_direct');
     setBayesian('pre');
     const hePreAfterBryson = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
-    assert('T14c High-End + Conservative after Bryson detour ~= 14,736,103', Math.abs(hePreAfterBryson - 14736103.2) < 2, `got ${hePreAfterBryson}`);
+    assert('T14c High-End + Conservative after Bryson detour ~= 29,472,206', Math.abs(hePreAfterBryson - 29472206.4) < 2, `got ${hePreAfterBryson}`);
     setBayesian('post');
     const hePostAfterBryson = computePlanetsAdvanced(applyAdvancedModules(getInputs()));
-    assert('T14c High-End + Updated K/G after Bryson detour ~= 21,490,151', Math.abs(hePostAfterBryson - 21490150.5) < 2, `got ${hePostAfterBryson}`);
+    assert('T14c High-End + Updated K/G after Bryson detour ~= 42,980,301', Math.abs(hePostAfterBryson - 42980301) < 2, `got ${hePostAfterBryson}`);
 
     // T15: user-facing clearAstronomyOverride() restores the full scenario baseline.
     loadPreset('optimist');
@@ -1435,9 +1473,9 @@ function runOccurrenceModeRegressionTests() {
     assert('R-A active occurrence term = 1.6 × 0.25 × 0.21 = 0.084', approx(postState.occurrenceTerm_used, 0.084, 1e-6), `got ${postState.occurrenceTerm_used}`);
     assert('R-A occurrence proxy helper agrees = 0.084', approx(getAstronomyOccurrenceProxyFromValues(), 0.084, 1e-6), `got ${getAstronomyOccurrenceProxyFromValues()}`);
 
-    // E: deterministic result ≈ 35,364.
+    // E: deterministic result ≈ 235,759.
     const postDet = deterministicNow();
-    assert('R-A deterministic (Updated K/G) ≈ 35,364', approx(postDet, 35363.79, 2), `got ${postDet}`);
+    assert('R-A deterministic (Updated K/G) ≈ 235,759', approx(postDet, 235758.6, 2), `got ${postDet}`);
 
     // A retired activation request cannot bypass editable factorized cards or alter this result.
     const postExportBeforeRejectedMode = JSON.stringify(getAstronomyPriorExportSnapshot());
@@ -2131,7 +2169,7 @@ function buildMonteCarloDataExportSnapshot() {
     ? getMonteCarloState()
     : (simulationCompleted ? 'current' : 'not-run');
 
-  if (mcState !== 'current' || simulationCompleted !== true || !samples.length) {
+  if (mcState !== 'current' || simulationCompleted !== true || !samples.length || getPopulationExportError()) {
     return null;
   }
 
@@ -2164,7 +2202,7 @@ function buildMonteCarloDataExportSnapshot() {
   return {
     calculator: 'Are We Alone in the Universe? Earth-like Planet Calculator',
     export_type: 'monte_carlo_data',
-    version: '2.22',
+    version: '2.22.2',
     timestamp: new Date().toISOString(),
     preset: activePreset || 'custom',
     scenario_label: scenarioLabel,
@@ -2255,7 +2293,8 @@ function buildMonteCarloDataExportSnapshot() {
       mc_q025: finiteNumberOrNull(mcQ025),
       mc_q975: finiteNumberOrNull(mcQ975),
       mc_stddev: finiteNumberOrNull(stdDev),
-      mc_mode_estimate: finiteNumberOrNull(mostFrequent)
+      mc_mode_estimate: finiteNumberOrNull(mostFrequent),
+      mc_mode_method: 'linear_histogram_first_modal_bin_center_or_constant'
     },
     samples
   };
@@ -2390,15 +2429,22 @@ function buildMonteCarloChartSpec(snapshot = buildMonteCarloDataExportSnapshot()
     summary.mc_mean,
     summary.deterministic
   ].filter(v => Number.isFinite(v));
-  const allValues = samples.concat(summaryValues);
-  const canUseLog = allValues.every(v => v > 0);
+  const canUseLog = samples.every(v => v > 0) && summaryValues.every(v => v > 0);
   const toScale = canUseLog ? (v => Math.log10(v)) : (v => v);
   const fromScale = canUseLog ? (v => Math.pow(10, v)) : (v => v);
   const scaledSamples = samples.map(toScale);
-  const scaledValues = allValues.map(toScale);
-
-  let xMin = Math.min.apply(null, scaledValues);
-  let xMax = Math.max.apply(null, scaledValues);
+  // The supported 200,000 draws exceed browser function argument limits.
+  let xMin = Infinity;
+  let xMax = -Infinity;
+  for (const value of scaledSamples) {
+    if (value < xMin) xMin = value;
+    if (value > xMax) xMax = value;
+  }
+  for (const value of summaryValues) {
+    const scaled = toScale(value);
+    if (scaled < xMin) xMin = scaled;
+    if (scaled > xMax) xMax = scaled;
+  }
   if (!Number.isFinite(xMin) || !Number.isFinite(xMax)) return null;
   if (xMin === xMax) {
     const pad = Math.max(1, Math.abs(xMin) * 0.05);
@@ -2954,6 +3000,7 @@ async function exportMonteCarloPackage() {
 window.exportMonteCarloPackage = exportMonteCarloPackage;
 
 function buildLatexExportText() {
+  if (getPopulationExportError()) return null;
   const full = typeof getResearchEquationFullInputs === 'function' ? getResearchEquationFullInputs() : null;
   const terms = full ? getActiveEquationTerms(full) : [];
   const sources = full ? getTermSources(full) : {};
@@ -3003,7 +3050,7 @@ function buildLatexExportText() {
   const outputHeadline = getShareOutputHeadline();
 
   return (
-    '% Are We Alone in the Universe? Earth-like Planet Calculator v2.22\n' +
+    '% Are We Alone in the Universe? Earth-like Planet Calculator v2.22.2\n' +
     '% Exported: ' + new Date().toISOString() + '\n' +
     '% Scenario: ' + (typeof getScenarioExportLabel === 'function' ? getScenarioExportLabel() : (activePreset || 'custom')) + ' | Galaxy: ' + galaxyName + ' | Occurrence model: ' + astronomyPriorLabel + '\n\n' +
     '% MC mode: ' + exportedMcMode + ' | Uncertainty basis: ' + exportedBasis + ' | simulationCompleted: ' + String(!!simulationCompleted) + ' | MC state: ' + mcState + '\n' +
@@ -3028,6 +3075,11 @@ window.buildLatexExportText = buildLatexExportText;
 
 function exportLatex() {
   const tex = buildLatexExportText();
+  if (tex === null) {
+    const status = byId('workspace-import-status');
+    if (status) status.textContent = 'Cannot export LaTeX. ' + getPopulationExportError();
+    return;
+  }
 
   const blob = new Blob([tex], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
@@ -3041,7 +3093,7 @@ window.exportLatex = exportLatex;
 
 function buildBibliographyText() {
   const bib =
-    '% BibTeX references - Are We Alone in the Universe? Earth-like Planet Calculator v2.22\n' +
+    '% BibTeX references - Are We Alone in the Universe? Earth-like Planet Calculator v2.22.2\n' +
     '% Exported: ' + new Date().toISOString() + '\n\n' +
     '@article{Drake1965,\n  author={Drake, Frank},\n  title={The Radio Search for Intelligent Extraterrestrial Life},\n  journal={Current Aspects of Exobiology},\n  year={1965},\n  pages={323--345}\n}\n\n' +
     '@article{Lineweaver2004,\n  author={Lineweaver, Charles H. and Fenner, Yeshe and Gibson, Brad K.},\n  title={The Galactic Habitable Zone and the Age Distribution of Complex Life in the Milky Way},\n  journal={Science},\n  volume={303},\n  number={5654},\n  pages={59--62},\n  year={2004},\n  doi={10.1126/science.1092322}\n}\n\n' +

@@ -80,7 +80,7 @@ try {
         edited.detection.innerKpc === 6 && edited.detection.outerKpc === 10 &&
         edited.detection.boundarySource === 'milky_way_radial_boundaries' &&
         !edited.completed && !edited.deterministic && edited.sampleCount === 0 &&
-        /6\.0–10\.0 kpc/.test(edited.note) && edited.overflow <= 0) {
+        /6\.0-10\.0 kpc/.test(edited.note) && edited.overflow <= 0) {
       pass(`${width}px: 7–9 → 6–10 kpc changes distances and detection geometry, leaves manual N_GHZ fixed, and invalidates the old run.`);
     } else {
       fail(`${width}px: shared boundary response: ${JSON.stringify({ initial, edited })}.`);
@@ -242,7 +242,7 @@ try {
           proxyAfter.geometry.boundarySource === 'galaxy_diameter_fractions' &&
           Math.abs(proxyAfter.geometry.innerKpc / proxyBefore.innerKpc - 2) < 1e-12 &&
           Math.abs(proxyAfter.geometry.outerKpc / proxyBefore.outerKpc - 2) < 1e-12 &&
-          proxyAfter.note.includes(`${proxyAfter.geometry.innerKpc.toFixed(1)}–${proxyAfter.geometry.outerKpc.toFixed(1)} kpc`) &&
+          proxyAfter.note.includes(`${proxyAfter.geometry.innerKpc.toFixed(1)}-${proxyAfter.geometry.outerKpc.toFixed(1)} kpc`) &&
           /diameter-scaled annulus proxy/.test(proxyAfter.note) && !proxyAfter.completed) {
         pass('390px Galaxy X manual mode: changing diameter updates the proxy boundaries in the observer note and invalidates the previous radial-mode run.');
       } else {

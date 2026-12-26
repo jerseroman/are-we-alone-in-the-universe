@@ -16,10 +16,17 @@ const {
 
 const scenarioOrder = ['pessimist', 'consensus', 'kepler', 'optimist'];
 const expectedOutputs = {
-  pessimist: 0.000006804000000000001,
+  pessimist: 0.00013608,
+  consensus: 137781,
+  kepler: 235758.6,
+  optimist: 60172421.4
+};
+// Explicit opt-in with the stored card values must reproduce the v2.22 results.
+const withBioelements = {
+  pessimist: 0.000006804,
   consensus: 13778.1,
   kepler: 35363.79,
-  optimist: 30086210.699999988
+  optimist: 30086210.7
 };
 
 function almostEqual(actual, expected, relTol = 1e-12, absTol = 1e-18) {
@@ -135,6 +142,7 @@ function loadValidationCalculator() {
 function runtimeInputFromPreset(preset) {
   return {
     ...preset,
+    f_CHNOPS: preset.enableCHNOPS ? preset.f_CHNOPS : 1,
     f_complex_life: preset.enableComplex ? preset.f_complex_life : 1,
     f_x: preset.enableX ? preset.f_x : 1
   };
@@ -143,6 +151,7 @@ function runtimeInputFromPreset(preset) {
 function registryInputFromPreset(preset) {
   return {
     ...preset.values,
+    f_CHNOPS: preset.enableCHNOPS ? preset.values.f_CHNOPS : 1,
     f_complex_life: preset.enableComplex ? preset.values.f_complex_life : 1,
     f_x: preset.enableX ? preset.values.f_x : 1
   };
@@ -165,6 +174,9 @@ function comparePresetValues(name, runtimePreset, registryPreset) {
     }
   }
 
+  if (runtimePreset.enableCHNOPS !== false || registryPreset.enableCHNOPS !== false) {
+    fail(`Planetary bioelement accessibility must be explicitly off in both definitions of '${name}'.`);
+  }
   if (runtimePreset.enableComplex !== registryPreset.enableComplex) {
     fail(`Registry/runtime enableComplex mismatch for '${name}'.`);
   }
@@ -218,7 +230,12 @@ for (const name of scenarioOrder) {
     continue;
   }
 
-  pass(`${name} deterministic output = ${actual}`);
+  const optIn = computePlanetsAdvanced(runtimeInputFromPreset({ ...preset, enableCHNOPS: true }));
+  if (!almostEqual(optIn, withBioelements[name])) {
+    fail(`Unexpected opt-in bioelement output for '${name}': ${optIn} vs ${withBioelements[name]}`);
+  } else {
+    pass(`${name} deterministic output = ${actual}; with bioelement accessibility = ${optIn}`);
+  }
 }
 
 if (
@@ -502,7 +519,7 @@ for (const testCase of boundCases) {
     fail(`fmtExistencePct(λ=0.01): unexpected format "${normalResult}".`);
   }
 
-  // Pessimist deterministic output (λ ≈ 1.28e-6) must not display "0.0%" or "0.00%".
+  // Pessimist deterministic output must not display "0.0%" or "0.00%".
   const pessimistLambda = expectedOutputs.pessimist;
   const pessimistProb = 1 - Math.exp(-Math.max(0, pessimistLambda));
   const pessimistResult = fmtExistencePct(pessimistProb);
