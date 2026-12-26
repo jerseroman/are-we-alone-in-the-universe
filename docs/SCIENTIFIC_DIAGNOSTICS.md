@@ -1,6 +1,6 @@
 # Scientific diagnostics and readiness
 
-_Included in v2.22. These diagnostics do not alter the live model._
+_Calculator v2.22.2. These diagnostics do not alter the live model._
 
 ## Purpose and limits
 
@@ -63,11 +63,11 @@ using the existing five-point Gauss-Legendre quadrature and the same disk masses
 
 For weights in `[0,1]`, `0 <= Nms <= min(Nm,Ns) <= N0 <= N_total`.
 If `N0 > 0`, the three retention fractions are `Nm/N0`, `Ns/N0`, and `Nms/N0`.
-For a zero population or zero-width annulus, undefined ratios are `null`, not
-fabricated zero percentages. Generally `Nms/N0 != (Nm/N0)*(Ns/N0)`: both functions
+If `N0 = 0`, these ratios are `null`. A zero-width annulus is invalid and
+produces no comparison. Generally `Nms/N0 != (Nm/N0)*(Ns/N0)`: both functions
 depend on the same radius. Individual reductions must not be added as a causal
-partition of the total reduction. The existing successive conditional-weight
-decomposition and the live `round(Nms)` star-count calculation are unchanged.
+partition of the total reduction. When a profile supplies the radial count,
+the equation uses the unrounded weighted expectation `Nms`, not a rounded number of stars.
 
 The minimum and maximum across the three profile rows describe only these
 alternative spatial-shape assumptions. They are not observational confidence
@@ -101,11 +101,16 @@ correlation assumptions from physical event dependencies. Planned sampled IDs
 are retained as provenance but are not labelled as independent effective output
 contributions: advanced modules can replace or neutralize base draws.
 
-The current Monte Carlo mode does not propagate profile-fit covariance,
-tracer-to-population conversion, the fixed radial normalization and geometry,
-the heuristic radial weight functions, or structural differences among profiles.
-The hypothetical normalization bounds do not change that scope. Warnings about
-overlapping filters do not by themselves calibrate a joint probability.
+The diagnostic range above never changes the Monte Carlo sample. With a radial
+count active, separate sampling controls can vary the disk total for any supported
+profile and the scale length for the reference exponential disk only. Both inputs
+are fixed by default. Even when the scale length varies in the count integral,
+the distance and signal calculations use the central density shape.
+
+The simulation does not propagate profile-fit covariance, tracer-to-population
+conversion uncertainty, changes in the annulus boundaries or environmental
+weights, or structural differences among profiles. Warnings about overlapping
+filters do not by themselves calibrate a joint probability.
 
 JSON exports include the current report at
 `resolved_model_state.modelDiagnostics` and `galactic_model_diagnostics`, including

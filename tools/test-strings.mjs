@@ -113,13 +113,7 @@ function scanFiles() {
   const files = [
     path.join(root, 'index.html'),
     path.join(root, 'README.md'),
-    path.join(root, 'CHANGELOG.md'),
-    path.join(root, 'RELEASE_NOTES_v2.14.md'),
-    path.join(root, 'RELEASE_NOTES_v2.15.md'),
-    path.join(root, 'RELEASE_NOTES_v2.17.md'),
-    path.join(root, 'RELEASE_NOTES_v2.18.md'),
-    path.join(root, 'RELEASE_NOTES_v2.22.md'),
-    path.join(root, 'RELEASE_NOTES_v2.22.2.md')
+    path.join(root, 'CHANGELOG.md')
   ];
 
   files.push(...walk(path.join(root, 'src'), file => file.endsWith('.js')));

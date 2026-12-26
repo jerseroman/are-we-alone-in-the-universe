@@ -1,6 +1,6 @@
 # Monte Carlo Method
 
-_This document describes the working tree, including numerical corrections after the v2.18 baseline. Exact seeded values can differ between revisions._
+_Calculator v2.22.2. Exact seeded values can differ between revisions._
 
 This calculator uses Monte Carlo sampling to explore how uncertainty in the input parameters propagates through the multiplicative habitability chain. The Monte Carlo output is an uncertainty diagnostic for the current model settings, not an observational census and not a prediction of confirmed life.
 
@@ -43,11 +43,11 @@ For intervals lying at least three standard deviations to one side of the fitted
 
 An **exact endpoint** cannot be the median of a continuous distribution with positive density across a nonzero interval. For such an input the adaptive sampler uses the endpoint as the pre-truncation location; the median moves inward. The running-mean panel identifies these inputs. Only exact 0 and 1 with nonzero width are moved inward for the transform, normally by 1e-9, reduced to half the distance to the center (or the opposite bound for a boundary center) when closer, subject to machine precision. Interior values use log(p) − log1p(−p) without clipping; a zero-width interval remains fixed, including exact zero. A non-positive center on the positive log scale is not log-transformed and remains zero.
 
-All modes respect the configured ranges. Probability-like values are constrained to valid probability ranges. Positive count-like values are constrained to non-negative values. If a parameter that is sampled from its visible min/max interval has inconsistent bounds — minimum greater than maximum, or a central value outside `[min, max]` — Monte Carlo is blocked and a configuration warning is shown until the bounds are corrected; the bounds are not silently expanded or swapped, and no Monte Carlo result is produced or exported for that state.
+All modes respect the configured ranges. Probability-like values are constrained to valid probability ranges. Positive count-like values are constrained to non-negative values. If a parameter that is sampled from its visible min/max interval has inconsistent bounds - minimum greater than maximum, or a central value outside `[min, max]` - Monte Carlo is blocked and a configuration warning is shown until the bounds are corrected; the bounds are not silently expanded or swapped, and no Monte Carlo result is produced or exported for that state.
 
 ## Preset and Modified-Preset State
 
-Unedited named presets carry an explicit scenario state. Their default Monte Carlo basis is `presetLocal`, meaning q50/median is expected to remain close to the deterministic preset result because each sampled parameter distribution is centered on the selected preset central value.
+Unedited named presets default to `presetLocal`. A median target for an individual input does not guarantee that the product median equals the deterministic result. The simulation also has finite-sample error.
 
 When a preset is modified, both auto mode and an explicit `presetLocal` request resolve to `modifiedPresetLocal` if the origin is known: edited fields use their visible bounds, while unaffected preset fields keep local bands. Without a usable origin the fallback is `customInput`. The run records the effective basis separately from the request.
 
@@ -64,7 +64,7 @@ The UI provides four sampling profiles:
 - `Broad exploratory`: 75% spread, adaptive log/logit-normal distribution, Latin Hypercube sampling, independent factors, and `globalEnvelope` basis.
 - `Stress-test extremes`: 100% spread, uniform interval sampling, Latin Hypercube sampling, `globalEnvelope` basis, and the endpoint comparison enabled.
 
-**Two endpoint scenarios — not bounds.** These are two model evaluations, all lower and all upper inputs. The direction is retained even for decreasing conditional mixtures. Values between the endpoints can give larger or smaller outputs, notably for a varying disk scale length. The legacy JSON fields `low` and `high` sort just these two results; `allLower` and `allUpper` identify each scenario. Never use these as uncertainty limits.
+**Two endpoint scenarios - not bounds.** These are two model evaluations, all lower and all upper inputs. The direction is retained even for decreasing conditional mixtures. Values between the endpoints can give larger or smaller outputs, notably for a varying disk scale length. The legacy JSON fields `low` and `high` sort just these two results; `allLower` and `allUpper` identify each scenario. Never use these as uncertainty limits.
 
 **Four-seed precision check (optional).** With the built-in generator, design j uses (seed + j × 2654435769) modulo 2³² for j = 0, 1, 2, 3. Each design starts afresh, including its LHS stratification if applicable. The sample SD of each statistic across the four completed runs (divisor 3) estimates numerical scatter for a single run. It is noisy and does not measure scientific uncertainty. The main result and sensitivity records use design 0 only. Exports retain the individual seeds and estimates under convergence diagnostics. A custom random generator or an incomplete design makes the comparison unavailable.
 
@@ -107,11 +107,11 @@ The separate Sobol diagnostic uses independent base pairs and the effective inpu
 
 The approximate Monte Carlo standard errors use a first-order ratio expansion across independent base pairs. For numerator contributions U, paired variance contributions W (mean W = V), estimate I and n pairs, use `sqrt(sum[(U − I W)^2] / [n(n−1)]) / V`. This is a simulation-noise diagnostic, not an observational interval or a significance test of the ranking. It can be unreliable with rare influential draws.
 
-Extended Sobol uses 3–8 independently seeded designs with 1,000 pairs each.
+Extended Sobol uses 3-8 independently seeded designs with 1,000 pairs each.
 It reports the mean signed estimates and approximate 95% Student intervals
 using the between-design standard deviation divided by the square root of
 the number of designs. The first design alone also gets a paired-row bootstrap
-(50–500 draws) with recomputed centering and pooled variance. These percentile
+(50-500 draws) with recomputed centering and pooled variance. These percentile
 intervals describe a single design, not the replicated mean.
 
 The stability check requires at least three final consecutive checkpoints within
@@ -158,7 +158,7 @@ The second Monte Carlo chart shows, for each threshold `t`, the share of samples
 
 where `n` counts every finite, non-negative sample, including exact zeros.
 
-**Empirical sample property.** `P_hat` is a step function of `t`. It is constant between consecutive distinct sample values and drops at each sample value `u` from `P_hat(N >= u)` to `P_hat(N > u)`. The size of the drop is the share of samples equal to `u`, so repeated values (atoms) give larger drops. The curve is monotonically non-increasing and stays within 0–100 %. This describes the sample only; it is not an estimate of an observational or "true" probability.
+**Empirical sample property.** `P_hat` is a step function of `t`. It is constant between consecutive distinct sample values and drops at each sample value `u` from `P_hat(N >= u)` to `P_hat(N > u)`. The size of the drop is the share of samples equal to `u`, so repeated values (atoms) give larger drops. The curve is monotonically non-increasing and stays within 0-100 %. This describes the sample only; it is not an estimate of an observational or "true" probability.
 
 **Display choices.**
 

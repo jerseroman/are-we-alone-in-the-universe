@@ -1,5 +1,7 @@
 # Changelog
 
+[Published release notes and historical records](docs/releases/README.md)
+
 ## v2.22.2 - 2026-12-26
 
 - All four full presets now leave Planetary Bioelement Accessibility off. Enabling this surface-chemistry assumption shows its effect against the same selection without it. The starting three filters still estimate eligible host stars.
@@ -9,7 +11,7 @@
 - Updated the filter layout, typography, Galaxy controls, result panels and English punctuation. Input changes clear stale results. JSON replay, calibration and export checks cover the revised assumptions.
 - Extended the numerical comparisons in Python, browser regressions and coverage checks. The [verification record](docs/VERIFICATION_v2.22.2.md) describes the scope and limitations of each check.
 
-[Release notes](RELEASE_NOTES_v2.22.2.md) | [Methods paper](paper/methods-2222/Paper-v2.22.2.md) | [Numerical examples](paper/methods-2222/examples.json)
+[Release notes](docs/releases/RELEASE_NOTES_v2.22.2.md) | [Methods paper](paper/methods-2222/Paper-v2.22.2.md) | [Numerical examples](paper/methods-2222/examples.json)
 
 ## v2.22 - 2026-12-25
 
@@ -20,7 +22,7 @@
 - Updated sampling at small probabilities, endpoint scenarios, sensitivity diagnostics, the empirical exceedance curve, seed controls and JSON replay. Added cancellation, validation of active inputs and protection against stale exports.
 - Added wide and fullscreen views, more accessible controls, consistent English number formatting, more accurate reciprocal labels and revised historical context. Extended numerical, browser and documentation checks.
 
-[Release notes](RELEASE_NOTES_v2.22.md) | [Methods paper](https://github.com/jerseroman/are-we-alone-in-the-universe/blob/v2.22/paper/methods-222/Paper-v2.22.md) | [Verification](https://github.com/jerseroman/are-we-alone-in-the-universe/blob/v2.22/docs/VERIFICATION_v2.22.md)
+[Release notes](docs/releases/RELEASE_NOTES_v2.22.md) | [Methods paper](https://github.com/jerseroman/are-we-alone-in-the-universe/blob/v2.22/paper/methods-222/Paper-v2.22.md) | [Verification](https://github.com/jerseroman/are-we-alone-in-the-universe/blob/v2.22/docs/VERIFICATION_v2.22.md)
 
 ## v2.18 - 2026-06-24
 

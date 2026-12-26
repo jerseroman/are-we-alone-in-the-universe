@@ -21,20 +21,17 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js LTS
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 
-      - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Install Chromium for calculator checks
         run: npx playwright install --with-deps chromium
@@ -43,13 +40,7 @@ jobs:
         run: npm run test:all
 
       - name: Check manuscript links and supplement
-        run: node tools/test-methods-paper.mjs
+        run: npm run test:paper
 
       - name: Run browser regression suites
         run: npm run test:browser
-
-      - name: Verify static site
-        run: node tools/verify-static-site.mjs
-
-      - name: Check JavaScript syntax
-        run: node tools/check-syntax.mjs

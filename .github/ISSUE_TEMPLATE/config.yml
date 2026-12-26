@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Choose a structured issue template when possible
-    url: https://github.com/jerseroman/are-we-alone-in-the-universe/issues/new/choose
-    about: Structured templates help separate technical bugs, model concerns, and source corrections.
+  - name: Calculator methods and assumptions
+    url: https://jerseroman.github.io/are-we-alone-in-the-universe/paper/methods-2222/Paper-v2.22.2.html
+    about: Check the model, numerical examples and limits before reporting a discrepancy.

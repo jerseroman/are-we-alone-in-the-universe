@@ -228,22 +228,21 @@ try {
       if (ring.focusVisible && ring.style !== 'none' && ring.width >= 2) pass(`390px: Choose filters shows a ${ring.width}px ${ring.style} focus ring.`);
       else fail(`390px: Choose filters focus ring ${JSON.stringify(ring)}.`);
 
-      await page.focus('.fermi-copy-link');
-      // The Interpretation staggers its reveal animations. Measuring a fixed notice
-      // against a button still translating makes the old 150 ms check timing-dependent.
-      // Finish the button's finite animation before the real keyboard activation;
-      // keep the exact 10 px / -30 px positioning assertion below unchanged.
-      await page.locator('.fermi-copy-link').evaluate(async button => {
-        await Promise.all(button.getAnimations().map(animation => animation.finished.catch(() => {})));
+      // Capture the anchor at the keyboard click, just as copyToClipboard does.
+      // A later layout or scroll can move the button relative to the fixed notice.
+      await page.locator('.fermi-copy-link').evaluate(button => {
         button.scrollIntoView({ behavior: 'instant', block: 'center' });
         button.focus({ preventScroll: true });
+        button.addEventListener('click', () => {
+          window.copyAnchorAtClick = button.getBoundingClientRect();
+        }, { capture: true, once: true });
       });
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => document.getElementById('copy-tooltip')?.style.opacity === '1');
       const notice = await page.evaluate(() => {
         const button = document.querySelector('.fermi-copy-link');
         const tt = document.getElementById('copy-tooltip');
-        const b = button.getBoundingClientRect();
+        const b = window.copyAnchorAtClick;
         return { tag: button.tagName, opacity: tt.style.opacity, dx: parseFloat(tt.style.left) - b.left, dy: parseFloat(tt.style.top) - b.top };
       });
       if (notice.tag === 'BUTTON' && notice.opacity === '1' && Math.abs(notice.dx - 10) < 1 && Math.abs(notice.dy + 30) < 1) pass('390px: the copy button is a keyboard-operable button, and its notice appears next to it after Enter.');

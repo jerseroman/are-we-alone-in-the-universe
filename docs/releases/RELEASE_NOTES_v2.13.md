@@ -125,8 +125,8 @@ Patch date: 2026-05-27
 - Separated scientific scenario invalidation from display and distance invalidation. Distance-model and display controls no longer mark the scientific preset as modified.
 - Added regression tests for central-value, min-bound, max-bound, min+max, distance-toggle, and cross-preset roundtrips across all named presets.
 - Added export/share/history consistency tests for deterministic-only, current Monte Carlo, stale Monte Carlo, and restored preset-equivalent states.
-- Replaced unqualified model-output wording such as "Earth-like planets" with safer phrases such as "modelled Earth-like candidates", "modelled candidate count", or "scenario-dependent candidate count".
-- Added string-regression checks to prevent public text from implying confirmed, detected, counted, or empirically measured Earth-like planets.
+- Replaced ambiguous wording with terms such as "modelled Earth-like candidates" and "scenario-dependent candidate count".
+- Added string-regression checks to distinguish model estimates from observations or detections.
 - Added Zenodo publication metadata and a Zenodo publication checklist.
 
 ## Post-audit Transparency Improvements

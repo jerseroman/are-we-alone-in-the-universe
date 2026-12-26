@@ -824,6 +824,12 @@ function checkRejections(api, elements, edgeSweep) {
     } else if (geometry && needsDisk) {
       id = 'galaxy-diameter';
       replacement = Math.ceil(2 * outer * 3261.56);
+    } else if (edgeSweep && source === 'radial_ghz_integrator' && geometry &&
+        population?.id === 'adv_radial_bins' && geometry === population.text &&
+        (invalid(population.id) || !Number.isInteger(read(population.id)))) {
+      // Radial resolution is checked by both validators, after the disk diameter.
+      id = population.id;
+      replacement = ADV_CONTROL_DEFAULTS[id];
     } else if (!geometry && edgeSweep && population?.id && invalid(population.id)) {
       id = population.id;
       replacement = PARAMETER_MAP[id]?.central ?? ADV_CONTROL_DEFAULTS[id];

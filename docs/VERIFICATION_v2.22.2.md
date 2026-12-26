@@ -95,14 +95,13 @@ npm audit --include=dev
 npm run audit:vvuq:cross-oracle -- --cases 600 --seed 224 --oracle-batch-size 40
 npm run audit:vvuq:mutation
 npm run audit:vvuq:uq-convergence -- --samples 1000,3000,10000,30000,100000 --seed 224
-npm run audit:vvuq:sobol -- --samples 1000,3000,5000 --seed 224
-npm run audit:vvuq:sobol -- --samples 5000,10000,20000 --seed 224
-node tools/vvuq-audit/run-extended-rotating-24h.mjs --hours 0.1 --slice-minutes 0.45 --max-slices 5 --seed 224 --out audit-output/v224-ext
+npm run audit:vvuq:sobol -- --samples 1000,3000,5000,10000,20000 --designs 8 --seed 224
+node tools/vvuq-audit/run-extended-rotating-24h.mjs --hours 0.1 --slice-minutes 0.45 --max-slices 5 --seed 224 --out audit-output/v2222-ext
 npm run audit:vvuq:boundary -- --steps 220 --seed 4260
-npm run audit:vvuq:report-integrity -- --run-dir audit-output/v224-ext
+npm run audit:vvuq:report-integrity -- --run-dir audit-output/v2222-ext
 npm run audit:vvuq:literature
 node tools/vvuq-audit/performance-runner.mjs --seconds 10
-npm run audit:vvuq:next-suite:full -- --run-browser --seed 224 --run-dir audit-output/v224-ext
+npm run audit:vvuq:next-suite:full -- --run-browser --seed 224 --run-dir audit-output/v2222-ext
 ```
 
 The example generator and paper build are documented in [the paper instructions](../paper/methods-2222/README.md). Run each audit with a fresh output directory. The original performance run was a brief functional check, not a benchmark of hardware or a memory-leak study.

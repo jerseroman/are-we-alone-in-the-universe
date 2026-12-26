@@ -1,7 +1,7 @@
 name: Source correction
 description: Report an outdated, broken, or questionable source.
 title: "[Source]: "
-labels: ["sources"]
+labels: ["documentation"]
 body:
   - type: input
     id: affected_section_or_parameter

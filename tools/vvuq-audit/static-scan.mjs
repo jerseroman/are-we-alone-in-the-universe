@@ -15,10 +15,7 @@ const DEFAULT_GLOBS = [
   'package.json',
   '.zenodo.json',
   'index.html',
-  '404.html',
-  'RELEASE_NOTES_v2.18.md',
-  'RELEASE_NOTES_v2.22.md',
-  'RELEASE_NOTES_v2.22.2.md'
+  '404.html'
 ];
 
 const TEXT_EXTENSIONS = new Set(['.js', '.mjs', '.html', '.md', '.cff', '.json', '.css']);

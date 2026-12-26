@@ -14,13 +14,15 @@ A contribution should clearly explain:
 
 Please avoid unsupported claims, speculative additions, unrelated refactors, or wording that implies confirmed planets, detected life, detected civilisations, or proof of the Fermi paradox.
 
-Before submitting calculation-related changes, run:
+Follow the [setup instructions](REPRODUCIBILITY.md) first. Before submitting calculation-related changes, run:
 
 ```bash
 npm run test:all
+npm run test:paper
+npm run test:browser
 npm run test:absolute
 ```
 
-If tests cannot be run, explain what was checked manually.
+Changes to calculator files require checking the [paper and numerical supplement](paper/methods-2222/README.md) against the new implementation. Do not update stored fingerprints without reviewing the results. If tests cannot be run, explain what was checked manually.
 
 All outputs must remain framed as conditional model estimates, not observational detections.

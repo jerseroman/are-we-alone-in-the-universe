@@ -370,8 +370,21 @@ class FakeElement {
     if (name === 'aria-pressed') this.ariaPressed = undefined;
   }
 
+  get childElementCount() {
+    return this.children.length;
+  }
+
   append(...children) {
-    for (const child of children) this.appendChild(child);
+    for (const child of children) {
+      // Element.append accepts plain text interleaved with elements. Text
+      // does not count towards children or childElementCount.
+      if (typeof child === 'string') {
+        this._textContent += child;
+        this._innerHTML += child.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      } else {
+        this.appendChild(child);
+      }
+    }
   }
 
   replaceChildren(...children) {

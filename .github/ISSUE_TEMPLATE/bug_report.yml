@@ -3,6 +3,13 @@ description: Report a technical bug in the calculator or static site.
 title: "[Bug]: "
 labels: ["bug"]
 body:
+  - type: input
+    id: version
+    attributes:
+      label: Calculator version
+      description: Copy the version shown in the page header or include the commit ID.
+    validations:
+      required: true
   - type: textarea
     id: problem_summary
     attributes:

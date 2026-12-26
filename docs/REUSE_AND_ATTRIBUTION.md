@@ -1,7 +1,5 @@
 # Reuse and Attribution
 
-_Revised for v2.22._
-
 Official project name:
 Are We Alone in the Universe? Earth-like Planet Calculator
 
@@ -16,11 +14,11 @@ This includes preserving copyright and license notices, marking modified version
 
 Original project attribution:
 
-“Original project by Roman Jerše – https://www.arewealoneintheuniverse.com/”
+“Original project by Roman Jerše - https://www.arewealoneintheuniverse.com/”
 
 Do not present modified versions as the official original project unless Roman Jerše expressly states otherwise.
 
-See `LICENSE.md` for the full license terms.
+See [LICENSE.md](../LICENSE.md) for the full license terms and [CITATION.cff](../CITATION.cff) for the software citation.
 
 ## Imported scientific profile data
 

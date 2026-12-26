@@ -1,44 +1,51 @@
-# Reproducibility
+# Reproducing calculator v2.22.2
 
-This repository is a static, client-side calculator. There is no build step required to use the public page; `index.html` can be served directly by GitHub Pages or opened in a modern browser.
+The calculator is a static site. Open `index.html` directly or use `npm start` with Node.js. Running the application does not require installing the test dependencies. GitHub Pages serves the root of `main`.
 
-## Runtime
+## Choose the revision
 
-Use Node.js LTS for repository verification. The CI workflow uses `actions/setup-node` with `node-version: lts/*`.
+Use [tag v2.22.2](https://github.com/jerseroman/are-we-alone-in-the-universe/tree/v2.22.2) or the [Zenodo archive](https://doi.org/10.5281/zenodo.25651834) to reproduce the published software. The default branch also contains subsequent documentation and testing improvements. Record your commit, runtime versions and operating system when reporting new results.
 
-## Install
+## Install the verification tools
 
-Install verification dependencies with npm:
+Use Node.js LTS and the committed dependency lockfile. From the repository root:
 
-```bash
-if [ -f package-lock.json ]; then
-  npm ci
-else
-  npm install
-fi
+```sh
+npm ci
+npx playwright install chromium
 ```
 
-The current repository does not require a build process.
+On Linux the CI job uses `npx playwright install --with-deps chromium`. The browser harness defaults to Microsoft Edge. To use the installed Chromium, set `PLAYWRIGHT_CHANNEL` in the same terminal before testing:
 
-## Verify
+- Bash: `export PLAYWRIGHT_CHANNEL=chromium`
+- PowerShell: `$env:PLAYWRIGHT_CHANNEL = 'chromium'`
 
-Run:
+## Run the checks
 
-```bash
+```sh
 npm run test:all
-node tools/verify-static-site.mjs
-node tools/check-syntax.mjs
+npm run test:paper
+npm run test:browser
 ```
 
-The stable suite includes browser checks. The browser harness defaults to Microsoft Edge. On a machine without Edge, run `npx playwright install chromium` after installing the locked dependencies and set `PLAYWRIGHT_CHANNEL=chromium` in the test environment. On Linux, GitHub Actions uses `npx playwright install --with-deps chromium`. Run `npm run test:browser` separately for the full interactive suite.
+The standard suite includes static site verification, syntax, numerical, documentation, state and selected browser checks. The paper check verifies source fingerprints and embedded data. The full browser suite runs separately. The [verification record](docs/VERIFICATION_v2.22.2.md) distinguishes checks on the release from earlier development runs.
 
-For comparison against a separately distributed standalone HTML, set `CANONICAL_STANDALONE_HTML` to its absolute path or run `node tools/test-canonical-sync.mjs --canonical /path/to/calculator-v2.22.2.html`. Without a path that particular comparison reports SKIP, not PASS. See the [verification record](docs/VERIFICATION_v2.22.2.md) for the release checks and the [paper instructions](paper/methods-2222/README.md) for replicating the numerical supplement.
+To compare a separately distributed standalone file, set `CANONICAL_STANDALONE_HTML` to its absolute path or run:
 
-`npm run test:all` uses the bounded core state-transition regression suite intended for CI and release checks. The slower exhaustive state-transition roundtrip audit and the absolute deep audit remain available with:
+```sh
+npm run test:canonical-sync -- --canonical ../calculator-v2.22.2.html
+```
 
-```bash
+Without a reference that comparison reports SKIP. Building a new file from the same source tests packaging consistency, not numerical accuracy.
+
+## Additional checks
+
+```sh
 npm run test:deep
 npm run test:absolute
+npm run audit:vvuq:methodology-governance
+npm run audit:vvuq:security-supply-chain
+python -B tools/vvuq-audit/oracle/test_numerical.py
 ```
 
-Monte Carlo outputs can depend on seed and configuration. Use deterministic seed mode when exact Monte Carlo reproducibility is required.
+The last command requires Python 3. Use a fresh output directory for each audit. For simulation replay, save the input JSON, sampling settings, number of draws, deterministic seed and software revision. Import restores inputs; calculate again to reproduce results. The [paper supplement](paper/methods-2222/README.md) contains reference outputs, not importable calculator settings.

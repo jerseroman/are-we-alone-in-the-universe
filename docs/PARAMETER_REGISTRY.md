@@ -1,6 +1,6 @@
 # Parameter Registry
 
-_Revised for v2.22._
+_Revised for v2.22.2._
 
 The calculator keeps an auditable scientific parameter registry in `src/scientific-parameters.js`. The registry records the central value, min/max bounds, source metadata, and value semantics for the core parameters used by the base calculator.
 
@@ -16,15 +16,13 @@ Each base parameter records its `unit`, `valueDomain` (null maximum means no fin
 
 The age multiplier transfers the fraction older than the Sun within the time-selected GHZ model of [Lineweaver et al. (2004), abstract](https://doi.org/10.1126/science.1092322). It is not an observed age distribution or a universal 4 Gyr threshold. Disable the filter if the same condition is already included in the host count.
 
-The optional occurrence comparison requires all four separate planet, composition, HZ and size terms. [Bryson et al. (2021), abstract](https://doi.org/10.3847/1538-3881/abc418) report conservative-HZ estimates of 0.37 and 0.60 planets per star under different completeness extrapolations for 0.5–1.5 Earth radii and 4800–6300 K hosts. These are not confidence limits. An unmatched host selection or size definition precludes a like-for-like comparison.
-
-The atmospheric retention diagnostic uses only selected model benchmarks from [Van Looveren et al. (2025), Table 1 and Figures 3 and 5](https://doi.org/10.1051/0004-6361/202452998). The interface is limited to 0.1–1.2 solar masses, 0.5–12 Gyr and an Earth-mass planet. Neither a radial width nor an instantaneous escape threshold is a fraction of planets retaining atmospheres. Unsupported combinations show no interpolated estimate. The prebiotic UV factor likewise represents a scenario fraction; it does not calculate the incident UV dose.
+The atmospheric retention diagnostic uses only selected model benchmarks from [Van Looveren et al. (2025), Table 1 and Figures 3 and 5](https://doi.org/10.1051/0004-6361/202452998). The interface is limited to 0.1-1.2 solar masses, 0.5-12 Gyr and an Earth-mass planet. Neither a radial width nor an instantaneous escape threshold is a fraction of planets retaining atmospheres. Unsupported combinations show no interpolated estimate. The prebiotic UV factor likewise represents a scenario fraction; it does not calculate the incident UV dose.
 
 Scenario presets can set different central values. Selecting a named preset resets the displayed min/max fields to the registry/default bounds, then unedited named presets use scenario-local Monte Carlo sampling bands centered on the selected preset central values.
 
 ## Min/Max Bounds
 
-The `min` and `max` values define the custom/global interval exposed in the parameter cards. Loading a named scenario resets stale visible min/max edits before applying the preset's central values. Named scenario presets use `presetLocal` transformed-space bands centered on their central values by default, while explicit `presetLocal` always remains strict preset-local sampling and explicit `globalEnvelope` mode uses the broad visible registry/user bounds. If the user edits a preset value or min/max field, the scenario becomes a modified preset and auto-mode Monte Carlo uses `modifiedPresetLocal`: edited fields use their visible bounds while unchanged preset fields keep scenario-local preset uncertainty. Full `customInput` sampling applies only when the user explicitly selects it. These bounds are uncertainty controls for the calculator, not necessarily exact lower and upper limits reported by a single paper.
+The `min` and `max` values are model inputs, not necessarily intervals quoted by a single paper. An unedited preset uses `presetLocal` by default. After edits, both Auto and an explicit `presetLocal` request use `modifiedPresetLocal` when a source preset is available: edited fields use their visible bounds and unaffected preset fields retain local uncertainty. Without a usable preset the fallback is `customInput`. Explicit `customInput` and `globalEnvelope` requests take precedence. See the [Monte Carlo method](MONTE_CARLO_METHOD.md) for the sampling rules.
 
 For probability-like parameters, runtime validation constrains values to valid probability ranges. For positive count-like parameters, runtime validation constrains values to non-negative values.
 
@@ -64,7 +62,11 @@ The current preset structure uses:
 
 These values are GHZ star-count priors derived from GHZ reasoning and adopted Milky Way star-count assumptions. Users should expect deterministic outputs to change when `N_GHZ` changes because it is a leading multiplicative factor.
 
-The optional radial GHZ integrator computes its own star count from an exponential disk. Its default annulus of 7–9 kpc and the resulting count of about `2.1e10` are described in `docs/DISTANCE_MODEL_METHOD.md`.
+The [radial integrator](DISTANCE_MODEL_METHOD.md) replaces the manual count. It uses a 7-9 kpc annulus by default, with a reference exponential disk or a selected population profile. Catalogue totals are not the normalization.
+
+## Planetary Bioelement Accessibility
+
+All four named presets store a value for `f_CHNOPS` but leave the filter off. When enabled, it represents a conditional assumption about accessible elements at the planetary surface, not a second factor for Galactic enrichment. For the full Kepler/Gaia selection the stored fraction of 0.15 multiplies the deterministic product by 0.15 only when selected. The [matched examples](../paper/methods-2222/examples.json) compare each preset with and without this condition.
 
 ## Occurrence model and retired Bryson η⊕ direct option
 
@@ -72,7 +74,7 @@ The interactive calculator supports individually selected factorized occurrence 
 
 **Active calculation.** The product uses `N_p_star × f_composition × f_orbit` for the selected cards. Legacy direct-mode fields do not override the product, neutralize `f_size` or change the list of sampled factors. The separate Radius-Valley option can still supply a joint rocky/size assumption. Import rejects unsupported overlays; reproduce historical direct-mode runs with their original software.
 
-**Literature comparison only.** [Bryson et al. (2021)](https://doi.org/10.3847/1538-3881/abc418) estimate occurrence for 0.5–1.5 R⊕ planets around stars at 4800–6300 K. For a conservative habitable zone their two central estimates are 0.37 and 0.60 planets per star under different completeness extrapolations. These are not confidence limits. The calculator's chosen hosts, size and composition criteria can differ from the study population.
+**Literature comparison only.** [Bryson et al. (2021)](https://doi.org/10.3847/1538-3881/abc418) estimate occurrence for 0.5-1.5 R⊕ planets around stars at 4800-6300 K. For a conservative habitable zone their two central estimates are 0.37 and 0.60 planets per star under different completeness extrapolations. These are not confidence limits. The calculator's chosen hosts, size and composition criteria can differ from the study population.
 
 When the four separate factors are selected, the calculator compares their positive product with the two conservative-HZ estimates only. With the Kepler/Gaia preset values the product is about 0.046 planets per star, below both estimates. The split into factors is a model approximation. No comparison is made if a radius-valley replacement supplies a combined term.
 

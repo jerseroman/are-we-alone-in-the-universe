@@ -1,7 +1,6 @@
 name: Model or methodology issue
 description: Report a concern about model assumptions, methodology, interpretation, or formulas.
 title: "[Model]: "
-labels: ["model", "methodology"]
 body:
   - type: input
     id: affected_section_or_parameter

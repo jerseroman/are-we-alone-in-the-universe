@@ -1,5 +1,7 @@
 # Calculator v2.22.2 - methods paper
 
+[Read online](https://jerseroman.github.io/are-we-alone-in-the-universe/paper/methods-2222/Paper-v2.22.2.html) | [Manuscript](Paper-v2.22.2.md) | [Supplement](examples.json) | [Software archive for v2.22.2](https://doi.org/10.5281/zenodo.25651834)
+
 Open **Paper-v2.22.2.html** directly, or serve this directory as part of the project. Its styles, contents navigation and reference runs, quantitative figure and replicated experiments are embedded. The publication links point outside the document. Use Print / Save PDF for the print layout.
 
 **Paper-v2.22.2.md** is the complete, editable text with the numerical tables. For a revision that will be rebuilt, edit the numbered chapter files instead: the two combined files are generated and will be replaced by the build. The separate `examples.json` is a reference dataset, not an Import JSON settings file.

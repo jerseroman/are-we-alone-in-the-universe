@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Keeps the method documents and visible explanations aligned with the code for the
-// unreleased model and chart changes: the exceedance step tolerance, the radial GHZ default
+// published model and charts: the exceedance step tolerance, the radial GHZ default
 // boundaries, and the distinction between literature comparison and active calculation.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +14,31 @@ const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 let failures = 0;
 const fail = message => { failures += 1; process.stderr.write(`FAIL: ${message}\n`); };
 const pass = message => process.stdout.write(`PASS: ${message}\n`);
+
+// Check local navigation without relying on a network or on GitHub redirects.
+{
+  const version = JSON.parse(read('package.json')).version;
+  const notes = 'docs/releases/RELEASE_NOTES_v' + version + '.md';
+  const citation = /^doi: "([^"]+)"$/m.exec(read('CITATION.cff'))?.[1];
+  const home = read('README.md');
+  if (!home.includes('](' + notes + ')')) fail('README must link to the current release notes.');
+  if (citation && !home.includes('https://doi.org/' + citation + ')')) fail('README and citation DOI differ.');
+  const pages = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'REPRODUCIBILITY.md',
+    ...fs.readdirSync(path.join(root, 'docs'), {recursive: true}).filter(f => f.endsWith('.md')).map(f => 'docs/' + f),
+    'paper/methods-222/README.md', 'paper/methods-' + version.replaceAll('.', '') + '/README.md'];
+  let count = 0;
+  for (const page of pages) {
+    // Code examples include notation such as [Fe/H](R), not Markdown links.
+    const prose = read(page).replace(/```[\s\S]*?```|`[^`\n]*`/g, '');
+    for (const [, ref] of prose.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(?:[a-z]+:|#)/i.test(ref)) continue;
+      const file = path.resolve(root, path.dirname(page), ref.split(/[?#]/)[0]);
+      if (!fs.existsSync(file)) fail(`${page}: missing local link ${ref}`);
+      count++;
+    }
+  }
+  if (!failures) pass(`${count} local documentation links and release metadata checked.`);
+}
 
 const charts = read('src/charts.js');
 const core = read('src/calculator-core.js');

@@ -55,6 +55,15 @@ let failures = 0;
 function fail(message) { failures += 1; process.stderr.write('FAIL: ' + message + '\n'); }
 function pass(message) { process.stdout.write('PASS: ' + message + '\n'); }
 function read(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
+// A 404 page is served at the missing URL, not at the site root.
+const errorPage = read('404.html');
+const site = 'https://jerseroman.github.io/are-we-alone-in-the-universe/';
+const errorBase = new URL(errorPage.match(/<base href="([^"]+)"/)?.[1] || '', site + 'paper/missing/');
+for (const ref of ['src/styles.css', 'index.html']) {
+  if (!errorPage.includes('href="' + ref + '"') || new URL(ref, errorBase).href !== site + ref) {
+    fail('Broken nested 404 link: ' + ref);
+  }
+}
 function walk(dir = root, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (skipDirs.has(entry.name)) continue;

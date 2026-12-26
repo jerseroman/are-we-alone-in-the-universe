@@ -7,7 +7,6 @@ import { loadCalculatorHarness } from './lib/calculator-vm-harness.mjs';
 import {
   collectEnvironment,
   ensureDir,
-  findLatestRunDir,
   parseArgs,
   readJson,
   recordCommandResult,
@@ -137,38 +136,32 @@ async function latestExtendedRunDir() {
   if (!fs.existsSync(base)) return null;
   const entries = await fsp.readdir(base, { withFileTypes: true });
   const dirs = entries
-    .filter(entry => entry.isDirectory() && /^extended-(24h|72h|74h|.*live)/i.test(entry.name))
+    .filter(entry => entry.isDirectory() && fs.existsSync(path.join(base, entry.name, 'extended-rotating-summary.json')))
     .map(entry => {
       const full = path.join(base, entry.name);
       return { full, mtimeMs: fs.statSync(full).mtimeMs };
     })
     .sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return dirs[0]?.full || await findLatestRunDir(base);
+  return dirs[0]?.full || null;
 }
 
-async function readJsonl(file) {
-  try {
-    const text = await fsp.readFile(file, 'utf8');
-    return text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
-  } catch {
-    return [];
-  }
+async function readProfileFailures(runDir) {
+  const file = path.join(runDir, 'failures', 'profile-failures.jsonl');
+  if (!fs.existsSync(file)) return [];
+  const text = await fsp.readFile(file, 'utf8');
+  return text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
 }
 
-function profileLooksLikeHarnessTimeout(profile, nestedSummaries = []) {
-  const steps = profile.steps || [];
-  if (steps.some(step => step.summary?.timedOut)) return true;
-  if (nestedSummaries.some(summary => {
-    const runs = Array.isArray(summary?.runs) ? summary.runs : [];
-    return runs.some(run => run.timedOut && Number(run.failLines || 0) === 0);
-  })) return true;
+function profileTimedOut(profile, nestedSummaries) {
+  // Neither a nonzero exit nor the absence of assertion output proves a timeout.
+  return (profile.steps || []).some(step => step.summary?.timedOut === true) ||
+    nestedSummaries.some(summary => Array.isArray(summary?.runs) &&
+      summary.runs.some(run => run.timedOut === true));
+}
 
-  const failedSteps = steps.filter(step => step.summary?.status === 'FAIL');
-  return failedSteps.length > 0 && failedSteps.every(step => (
-    Number(step.summary?.failLines || 0) === 0 &&
-    Number(step.summary?.failures || 0) === 0 &&
-    /report-integrity|state-transition|export-consistency|coverage|mutation/i.test(`${profile.id} ${step.command}`)
-  ));
+function hasFailureEvidence(profile) {
+  return (profile.steps || []).some(step =>
+    Number(step.summary?.failLines || 0) > 0 || Number(step.summary?.failures || 0) > 0);
 }
 
 async function nestedProfileSummaries(runDir, profile) {
@@ -472,7 +465,7 @@ async function runBrowserVisualAudit(outDir, options = {}) {
   return summary;
 }
 
-async function runAdjudicationAudit(outDir, options = {}) {
+export async function runAdjudicationAudit(outDir, options = {}) {
   await ensureDir(outDir);
   const runDir = options.runDir ? path.resolve(repoRoot, options.runDir) : await latestExtendedRunDir();
   if (!runDir || !fs.existsSync(runDir)) {
@@ -481,26 +474,29 @@ async function runAdjudicationAudit(outDir, options = {}) {
     return summary;
   }
 
-  const failures = await readJsonl(path.join(runDir, 'failures', 'profile-failures.jsonl'));
+  const run = await readJson(path.join(runDir, 'extended-rotating-summary.json'));
+  const failures = await readProfileFailures(runDir);
+  const complete = run?.profile_executions > 0 && run.commands_started > 0 &&
+    run.failed_profile_executions === failures.length && run.status === (failures.length ? 'FAIL' : 'PASS');
   const classified = [];
   for (const profile of failures) {
     const nestedSummaries = await nestedProfileSummaries(runDir, profile);
-    const timeoutPartial = profileLooksLikeHarnessTimeout(profile, nestedSummaries);
-    const hasCodeFailLine = (profile.steps || []).some(step => Number(step.summary?.failLines || 0) > 0 || Number(step.summary?.failures || 0) > 0);
+    const timedOut = profileTimedOut(profile, nestedSummaries);
     classified.push({
       execution_index: profile.execution_index,
       profile_id: profile.id,
       title: profile.title,
       raw_status: profile.status,
-      classification: timeoutPartial ? 'TIMEOUT_PARTIAL' : hasCodeFailLine ? 'CODE_FAIL' : 'HARNESS_PARTIAL',
-      timed_out: (profile.steps || []).some(step => step.summary?.timedOut),
+      classification: hasFailureEvidence(profile) ? 'CODE_FAIL' : timedOut ? 'TIMEOUT_PARTIAL' : 'HARNESS_PARTIAL',
+      timed_out: timedOut,
       fail_lines: (profile.steps || []).reduce((sum, step) => sum + Number(step.summary?.failLines || 0), 0)
     });
   }
 
   const codeFailures = classified.filter(row => row.classification === 'CODE_FAIL');
   const summary = {
-    status: codeFailures.length ? 'FAIL' : 'PASS',
+    status: codeFailures.length ? 'FAIL' : classified.length || !complete ? 'PARTIAL' : 'PASS',
+    evidence_complete: complete,
     audit_items: [10],
     run_dir: runDir,
     raw_failed_profiles: failures.length,
@@ -515,6 +511,7 @@ async function runAdjudicationAudit(outDir, options = {}) {
     `Status: **${summary.status}**`,
     '',
     `Run dir: ${summary.run_dir}`,
+    `Completed rotation and matching failure log: ${complete ? 'yes' : 'no'}`,
     `Raw failed profiles: ${summary.raw_failed_profiles}`,
     `Code failures: ${summary.code_failures}`,
     `Timeout/harness partials: ${summary.timeout_or_harness_partials}`,
@@ -531,9 +528,9 @@ async function runTimeoutAwareRunnerAudit(outDir, options = {}) {
   const runDir = options.runDir ? path.resolve(repoRoot, options.runDir) : await latestExtendedRunDir();
   const source = await fsp.readFile(path.join(repoRoot, 'tools', 'vvuq-audit', 'run-extended-rotating-24h.mjs'), 'utf8');
   const failures = runDir && fs.existsSync(runDir)
-    ? await readJsonl(path.join(runDir, 'failures', 'profile-failures.jsonl'))
+    ? await readProfileFailures(runDir)
     : [];
-  const timeoutProfiles = failures.filter(profile => profileLooksLikeHarnessTimeout(profile, []));
+  const partialProfiles = failures.filter(profile => !hasFailureEvidence(profile));
   const recommendations = [
     {
       profile: '04-state-transition-soak',
@@ -554,7 +551,7 @@ async function runTimeoutAwareRunnerAudit(outDir, options = {}) {
     run_dir: runDir,
     runner_has_min_start_guards: /minStartMs:\s*\d+/.test(source),
     runner_has_command_timeout_capture: /timedOut/.test(source) && /summarizeOutput/.test(source),
-    observed_timeout_or_harness_partials: timeoutProfiles.length,
+    observed_timeout_or_harness_partials: partialProfiles.length,
     recommendations
   };
   await writeJson(path.join(outDir, 'timeout-aware-runner-summary.json'), summary);

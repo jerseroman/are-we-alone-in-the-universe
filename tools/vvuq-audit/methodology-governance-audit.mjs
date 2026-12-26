@@ -43,7 +43,7 @@ function buildExtendedTraceability(baseRows) {
     expected_output: 'See command-specific PASS evidence and generated JSON/Markdown artifacts.',
     tolerance: toleranceFor(row.requirement),
     failure_severity: severityFor(row.requirement),
-    source_document: 'VVUQ_CODE_AUDIT.md / generated traceability matrix'
+    source_document: 'docs/VERIFICATION_v2.22.2.md / generated traceability matrix'
   }));
 }
 
@@ -122,7 +122,8 @@ async function buildVersionDeltaRows() {
   for (let i = 1; i < VERSION_SEQUENCE.length; i += 1) {
     const from = VERSION_SEQUENCE[i - 1];
     const to = VERSION_SEQUENCE[i];
-    const file = path.join(repoRoot, `RELEASE_NOTES_v${to}.md`);
+    const sourceFile = `docs/releases/RELEASE_NOTES_v${to}.md`;
+    const file = path.join(repoRoot, sourceFile);
     const text = await readOptional(file);
     rows.push({
       transition: `v${from} -> v${to}`,
@@ -131,7 +132,7 @@ async function buildVersionDeltaRows() {
       prior_mentions: (text.match(/prior|parameter|source|citation|Bryson|Lineweaver/gi) || []).length,
       ui_mentions: (text.match(/UI|label|display|card|button|tooltip/gi) || []).length,
       test_mentions: (text.match(/test|audit|regression|PASS|verification/gi) || []).length,
-      source_file: `RELEASE_NOTES_v${to}.md`
+      source_file: sourceFile
     });
   }
   return rows;
